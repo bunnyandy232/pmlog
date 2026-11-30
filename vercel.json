@@ -3,17 +3,27 @@
   "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/prototypes", "destination": "/", "permanent": false },
+    { "source": "/prototypes/", "destination": "/", "permanent": false },
+    { "source": "/prototypes/index.html", "destination": "/", "permanent": false },
+    { "source": "/prototypes/app", "destination": "/", "permanent": false },
+    { "source": "/prototypes/app.html", "destination": "/", "permanent": false },
+    { "source": "/app", "destination": "/", "permanent": false },
+    { "source": "/app.html", "destination": "/", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/", "destination": "/prototypes/" },
-    { "source": "/app/", "destination": "/prototypes/app.html" },
-    { "source": "/app.html", "destination": "/prototypes/app.html" },
-    { "source": "/app.css", "destination": "/prototypes/app.css" },
-    { "source": "/app.js", "destination": "/prototypes/app.js" },
-    { "source": "/data.js", "destination": "/prototypes/data.js" },
-    { "source": "/auth.js", "destination": "/prototypes/auth.js" },
-    { "source": "/store.js", "destination": "/prototypes/store.js" },
-    { "source": "/supabase-client.js", "destination": "/prototypes/supabase-client.js" },
-    { "source": "/config.js", "destination": "/prototypes/config.js" }
+    { "source": "/", "destination": "/local/index.html" },
+    { "source": "/index.html", "destination": "/local/index.html" },
+    { "source": "/app.css", "destination": "/local/app.css" },
+    { "source": "/app.js", "destination": "/local/app.js" },
+    { "source": "/data.js", "destination": "/local/data.js" },
+    { "source": "/auth.js", "destination": "/local/auth.js" },
+    { "source": "/store.js", "destination": "/local/store.js" },
+    { "source": "/supabase-client.js", "destination": "/local/supabase-client.js" },
+    { "source": "/config.js", "destination": "/local/config.js" },
+    { "source": "/admin-api.js", "destination": "/local/admin-api.js" },
+    { "source": "/admin-users.js", "destination": "/local/admin-users.js" }
   ],
   "headers": [
     {

@@ -1,0 +1,775 @@
+/* Local store — projects / tasks / progress in localStorage */
+window.PMLOG = window.PMLOG || {};
+
+(function (PMLOG) {
+  var DATA_KEY = "pmlog_local_projects_v7";
+
+  function normalizeProject(p) {
+    if (!p || typeof p !== "object") return p;
+    if (p.funcDesc == null) p.funcDesc = p.matter || "";
+    if (p.reqDept == null) p.reqDept = "";
+    if (p.reqContact == null) p.reqContact = "";
+    if (p.totalInvest == null) p.totalInvest = "";
+    if (p.annualOpsCost == null) p.annualOpsCost = "";
+    if (p.hasAnnualContract == null) p.hasAnnualContract = "";
+    if (p.systemNature == null) p.systemNature = "";
+    if (p.costEstimate == null) p.costEstimate = "";
+    if (p.costShare == null) p.costShare = "";
+    if (p.vendor == null) p.vendor = "";
+    // 导入/云端回传时可能缺数组字段；统一成数组，避免后续写入被竞态旧包覆盖时结构异常
+    if (!Array.isArray(p.tasks)) p.tasks = [];
+    if (!Array.isArray(p.progress)) p.progress = [];
+    if (!p.inbox || typeof p.inbox !== "object") p.inbox = {};
+    if (!Array.isArray(p.leadIds)) p.leadIds = [];
+    if (!Array.isArray(p.collabIds)) p.collabIds = [];
+    return p;
+  }
+
+  function uid(prefix) {
+    return (prefix || "id") + "_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function addDays(iso, n) {
+    var d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function persist(projects) {
+    localStorage.setItem(DATA_KEY, JSON.stringify(projects));
+  }
+
+  function loadRaw() {
+    try {
+      var raw = localStorage.getItem(DATA_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function accessToken() {
+    try {
+      var sb = PMLOG.getSupabase();
+      var sess = await sb.auth.getSession();
+      return (sess.data && sess.data.session && sess.data.session.access_token) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  async function pullCloud() {
+    if (!PMLOG.hasCloud || !PMLOG.hasCloud()) return null;
+    try {
+      var token = await accessToken();
+      if (!token) return null;
+      var res = await fetch("/api/spa-bundle", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      var data = null;
+      try { data = await res.json(); } catch (e) { /* ignore */ }
+      if (!res.ok || !data || !data.ok) {
+        console.warn("spa-bundle pull", (data && data.error) || res.status);
+        return null;
+      }
+      if (Array.isArray(data.payload) && data.payload.length) return data.payload;
+    } catch (e) {
+      console.warn("spa-bundle pull failed", e);
+    }
+    return null;
+  }
+
+  /**
+   * 串行推送 + 短防抖合并：
+   * - 连续 save 只保留最新快照，避免旧 PUT 后完成覆盖新数据（导入项目首次加任务）
+   * - 200ms 内多次 save 合并成一次 PUT，缩短「本地已有、云端未到」窗口
+   * - reload 前必须 flush，避免刷新时拉到旧包把未推送的任务冲掉
+   */
+  var pushChain = Promise.resolve();
+  var pushPending = null;
+  var pushRunning = false;
+  var pushWaiters = [];
+  var pushDebounceTimer = null;
+  var PUSH_DEBOUNCE_MS = 200;
+
+  function resolvePushWaiters() {
+    var ws = pushWaiters;
+    pushWaiters = [];
+    ws.forEach(function (fn) {
+      try { fn(); } catch (e) { /* ignore */ }
+    });
+  }
+
+  function runPushQueue() {
+    if (pushRunning) return pushChain;
+    pushRunning = true;
+    pushChain = pushChain.then(async function () {
+      var failStreak = 0;
+      while (pushPending) {
+        var snapshot = pushPending;
+        pushPending = null;
+        try {
+          var token = await accessToken();
+          if (!token) {
+            // 无 token 时把快照放回，避免静默丢写入
+            if (!pushPending) pushPending = snapshot;
+            break;
+          }
+          // 发送前再深拷贝，纳入 await 期间对同一对象的后续本地写入
+          var bodyPayload = JSON.parse(JSON.stringify(snapshot));
+          var res = await fetch("/api/spa-bundle", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + token
+            },
+            body: JSON.stringify({ payload: bodyPayload })
+          });
+          if (!res.ok) {
+            var data = null;
+            try { data = await res.json(); } catch (e) { /* ignore */ }
+            console.warn("spa-bundle push", (data && data.error) || res.status);
+            failStreak += 1;
+            // 失败则短暂退避后重试；若期间已有更新快照则改发最新版
+            if (!pushPending) pushPending = snapshot;
+            if (failStreak >= 5) break;
+            await new Promise(function (r) { setTimeout(r, 300 * failStreak); });
+            continue;
+          }
+          failStreak = 0;
+        } catch (e) {
+          console.warn("spa-bundle push failed", e);
+          failStreak += 1;
+          if (!pushPending) pushPending = snapshot;
+          if (failStreak >= 5) break;
+          await new Promise(function (r) { setTimeout(r, 300 * failStreak); });
+        }
+      }
+    }).catch(function (e) {
+      console.warn("spa-bundle push queue", e);
+    }).then(function () {
+      pushRunning = false;
+      resolvePushWaiters();
+      if (pushPending) return enqueuePushCloud(pushPending);
+    });
+    return pushChain;
+  }
+
+  function enqueuePushCloud(projects) {
+    if (!PMLOG.hasCloud || !PMLOG.hasCloud()) return Promise.resolve();
+    pushPending = projects;
+    var waiter = new Promise(function (resolve) {
+      pushWaiters.push(resolve);
+    });
+    if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
+    pushDebounceTimer = setTimeout(function () {
+      pushDebounceTimer = null;
+      runPushQueue();
+    }, PUSH_DEBOUNCE_MS);
+    return waiter;
+  }
+
+  /** 等待防抖结束且推送队列排空（reload / 离开页前调用） */
+  function flushPushCloud() {
+    if (!PMLOG.hasCloud || !PMLOG.hasCloud()) return Promise.resolve();
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+    if (pushPending || pushRunning) {
+      return runPushQueue().then(function () {
+        if (pushPending) return flushPushCloud();
+      });
+    }
+    return pushChain;
+  }
+
+  /**
+   * 页面卸载时：仅当仍有未推送快照时才 keepalive 发送。
+   * 若无条件整页 beacon，旧页会在刷新/跳转时用过期包覆盖新页刚写入的数据。
+   */
+  function beaconPushCloud(projects) {
+    if (!PMLOG.hasCloud || !PMLOG.hasCloud()) return;
+    if (!pushPending && !pushRunning) return;
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+    var snapshot = pushPending || projects;
+    if (!snapshot) return;
+    pushPending = null;
+    try {
+      var body = JSON.stringify({ payload: JSON.parse(JSON.stringify(snapshot)) });
+      accessToken().then(function (token) {
+        if (!token) return;
+        fetch("/api/spa-bundle", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token
+          },
+          body: body,
+          keepalive: true
+        }).catch(function () { /* ignore */ });
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  async function pushCloud(projects) {
+    return enqueuePushCloud(projects);
+  }
+
+  function idOf(name) {
+    var u = PMLOG.userByName(name);
+    return u ? u.id : null;
+  }
+
+  function seedIfEmpty() {
+    var existing = loadRaw();
+    if (existing && Array.isArray(existing) && existing.length) {
+      return existing.map(normalizeProject);
+    }
+
+    var t0 = today();
+    var wr = idOf("王蕊");
+    var lzy = idOf("李志远");
+    var lyc = idOf("李忆程");
+    var zyb = idOf("朱英柏");
+    var zjh = idOf("张佳红");
+    var wb = idOf("王博");
+    var lmc = idOf("林梦成");
+    var byq = idOf("毕亚青");
+    var lb = idOf("李博");
+    var xbw = idOf("许博文");
+
+    function inboxFor(ids, dayOffset) {
+      var o = {};
+      (ids || []).forEach(function (id) {
+        if (id) o[id] = addDays(t0, dayOffset) + "T09:30:00";
+      });
+      return o;
+    }
+
+    var projects = [
+      {
+        id: uid("p"), seq: 1, category: "财富管理", name: "值班手册改版",
+        matter: "梳理值班流程并改版手册", progressDesc: "已完成初稿评审", deliverable: "值班手册 v1",
+        targetDesc: "本月内定稿发布", createdAt: addDays(t0, -12), start: addDays(t0, -10), end: addDays(t0, 3),
+        actualDev: addDays(t0, -9), leadIds: [lzy], collabIds: [wr, byq], vendor: "内部",
+        costEstimate: "2", costShare: "1.2", createdBy: wr, inbox: {},
+        tasks: [
+          { id: uid("t"), matter: "收集各条线值班差异", progressDesc: "已访谈财富/自营", deliverable: "访谈纪要", createdAt: addDays(t0, -8) },
+          { id: uid("t"), matter: "手册章节重构", progressDesc: "完成 1-4 章", deliverable: "章节稿", createdAt: addDays(t0, -5) },
+          { id: uid("t"), matter: "排版与发布", progressDesc: "待终审", deliverable: "PDF 定稿", createdAt: addDays(t0, -2) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "立项与范围确认", progressDesc: "确认改版边界", deliverable: "范围说明", createdAt: addDays(t0, -11) },
+          { id: uid("g"), bucket: "history", matter: "初稿提交", progressDesc: "提交业务评审", deliverable: "初稿", createdAt: addDays(t0, -6) },
+          { id: uid("g"), bucket: "week_done", matter: "合并评审意见；补充应急案例", progressDesc: "吸收 12 条意见；新增 3 个案例", deliverable: "修订清单；案例附录", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "终审与发布", targetDesc: "完成定稿并挂网", deliverable: "定稿 PDF", createdAt: addDays(t0, 4) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 2, category: "自营/资管", name: "条线日报自动化",
+        matter: "日报汇总脚本与口径对齐", progressDesc: "字段已确认", deliverable: "字段清单",
+        targetDesc: "减少手工填报 50%", createdAt: addDays(t0, -9), start: addDays(t0, -7), end: addDays(t0, 6),
+        actualDev: addDays(t0, -6), leadIds: [lyc, wb], collabIds: [lzy], vendor: "",
+        costEstimate: "5", costShare: "2", createdBy: lzy, inbox: inboxFor([wr], -1),
+        tasks: [
+          { id: uid("t"), matter: "梳理字段口径", progressDesc: "已冻结 v1", deliverable: "字段表", createdAt: addDays(t0, -6) },
+          { id: uid("t"), matter: "脚本开发", progressDesc: "完成取数模块", deliverable: "脚本 v0.2", createdAt: addDays(t0, -3) },
+          { id: uid("t"), matter: "样例联调", progressDesc: "进行中", deliverable: "联调记录", createdAt: addDays(t0, -1) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "需求调研", progressDesc: "访谈自营条线", deliverable: "调研纪要", createdAt: addDays(t0, -8) },
+          { id: uid("g"), bucket: "week_done", matter: "字段口径对齐", progressDesc: "业务签字确认", deliverable: "字段清单", createdAt: addDays(t0, -2) },
+          { id: uid("g"), bucket: "week_plan", matter: "全量联调", targetDesc: "覆盖近 20 个交易日", deliverable: "联调报告", createdAt: addDays(t0, 5) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 3, category: "合规/风控", name: "客户回访任务闭环",
+        matter: "回访工单闭环与看板", progressDesc: "方案评审通过", deliverable: "流程图",
+        targetDesc: "上线回访看板", createdAt: addDays(t0, -4), start: addDays(t0, -3), end: addDays(t0, 14),
+        actualDev: addDays(t0, -2), leadIds: [zjh], collabIds: [lzy, wr], vendor: "外部厂商A",
+        costEstimate: "8", costShare: "3", createdBy: wr, inbox: inboxFor([lzy, zjh], 0),
+        tasks: [
+          { id: uid("t"), matter: "工单状态机设计", progressDesc: "已评审", deliverable: "状态图", createdAt: addDays(t0, -3) },
+          { id: uid("t"), matter: "看板原型", progressDesc: "第一版交互", deliverable: "原型链接", createdAt: addDays(t0, -1) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "厂商选型", progressDesc: "确认厂商 A", deliverable: "选型纪要", createdAt: addDays(t0, -4) },
+          { id: uid("g"), bucket: "week_done", matter: "方案评审", progressDesc: "通过并立项实施", deliverable: "评审纪要", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "开发排期确认", targetDesc: "锁定里程碑", deliverable: "排期表", createdAt: addDays(t0, 6) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 4, category: "投行/研究所", name: "研报模板标准化",
+        matter: "统一研报章节与附件规范", progressDesc: "模板草案完成", deliverable: "Word 模板",
+        targetDesc: "全所统一套用", createdAt: addDays(t0, -15), start: addDays(t0, -14), end: addDays(t0, -1),
+        actualDev: addDays(t0, -13), leadIds: [lmc], collabIds: [xbw], vendor: "内部",
+        costEstimate: "1.5", costShare: "0.8", createdBy: wr, inbox: {},
+        tasks: [
+          { id: uid("t"), matter: "收集现有模板", progressDesc: "汇总 6 套", deliverable: "样例包", createdAt: addDays(t0, -14) },
+          { id: uid("t"), matter: "形成统一模板", progressDesc: "已发布", deliverable: "标准模板", createdAt: addDays(t0, -4) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "现状盘点", progressDesc: "差异点清单", deliverable: "差异表", createdAt: addDays(t0, -13) },
+          { id: uid("g"), bucket: "history", matter: "模板定稿", progressDesc: "所内宣贯完成", deliverable: "宣贯材料", createdAt: addDays(t0, -3) },
+          { id: uid("g"), bucket: "week_done", matter: "试点套用反馈", progressDesc: "收集 8 条建议", deliverable: "反馈表", createdAt: addDays(t0, -2) },
+          { id: uid("g"), bucket: "week_plan", matter: "小版本修订", targetDesc: "发布 v1.1", deliverable: "模板 v1.1", createdAt: addDays(t0, 3) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 5, category: "中后台", name: "费用分摊规则梳理",
+        matter: "条线费用分摊口径与台账", progressDesc: "规则讨论中", deliverable: "规则草案",
+        targetDesc: "形成可执行细则", createdAt: addDays(t0, -6), start: addDays(t0, -5), end: addDays(t0, 10),
+        actualDev: addDays(t0, -4), leadIds: [zyb, lb], collabIds: [wr], vendor: "",
+        costEstimate: "3", costShare: "3", createdBy: zyb, inbox: inboxFor([wr], -2),
+        tasks: [
+          { id: uid("t"), matter: "现行规则盘点", progressDesc: "完成", deliverable: "现状说明", createdAt: addDays(t0, -5) },
+          { id: uid("t"), matter: "新规则草案", progressDesc: "第二稿", deliverable: "草案 v2", createdAt: addDays(t0, -2) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "跨部门对齐会", progressDesc: "明确争议点", deliverable: "会议纪要", createdAt: addDays(t0, -5) },
+          { id: uid("g"), bucket: "week_done", matter: "草案修订", progressDesc: "吸收财务意见", deliverable: "草案 v2", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "试算验证", targetDesc: "完成 3 个月试算", deliverable: "试算表", createdAt: addDays(t0, 5) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 6, category: "IT基础设施", name: "值班监控大屏改造",
+        matter: "监控指标可视化与告警联动", progressDesc: "指标清单确认", deliverable: "指标字典",
+        targetDesc: "上线新版大屏", createdAt: addDays(t0, -3), start: addDays(t0, -2), end: addDays(t0, 20),
+        actualDev: "", leadIds: [lb], collabIds: [lzy, lyc], vendor: "外部厂商B",
+        costEstimate: "12", costShare: "4", createdBy: wr, inbox: inboxFor([lb, lzy], 0),
+        tasks: [
+          { id: uid("t"), matter: "指标盘点", progressDesc: "确认 28 项", deliverable: "指标字典", createdAt: addDays(t0, -2) },
+          { id: uid("t"), matter: "大屏布局稿", progressDesc: "待评审", deliverable: "布局图", createdAt: addDays(t0, 0) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "week_done", matter: "厂商启动会", progressDesc: "明确交付节奏", deliverable: "启动纪要", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "原型评审", targetDesc: "通过布局方案", deliverable: "评审结论", createdAt: addDays(t0, 4) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 7, category: "财富管理", name: "销售话术知识库",
+        matter: "话术沉淀与检索", progressDesc: "分类体系已定", deliverable: "分类树",
+        targetDesc: "上线检索页", createdAt: addDays(t0, -8), start: addDays(t0, -7), end: addDays(t0, 8),
+        actualDev: addDays(t0, -6), leadIds: [byq, xbw], collabIds: [lzy], vendor: "内部",
+        costEstimate: "4", costShare: "1.5", createdBy: lzy, inbox: inboxFor([wr], -1),
+        tasks: [
+          { id: uid("t"), matter: "话术采集", progressDesc: "已收 120 条", deliverable: "原始库", createdAt: addDays(t0, -6) },
+          { id: uid("t"), matter: "审核入库", progressDesc: "完成 80%", deliverable: "审核表", createdAt: addDays(t0, -2) },
+          { id: uid("t"), matter: "检索页开发", progressDesc: "进行中", deliverable: "页面原型", createdAt: addDays(t0, 0) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "分类体系定稿", progressDesc: "四级分类", deliverable: "分类树", createdAt: addDays(t0, -7) },
+          { id: uid("g"), bucket: "week_done", matter: "批量审核", progressDesc: "本周审核 40 条", deliverable: "审核记录", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "检索联调", targetDesc: "关键词/标签可用", deliverable: "联调说明", createdAt: addDays(t0, 5) }
+        ]
+      },
+      {
+        id: uid("p"), seq: 8, category: "自营/资管", name: "持仓核对工具",
+        matter: "日终持仓自动核对", progressDesc: "规则编写中", deliverable: "核对规则",
+        targetDesc: "替换手工 Excel", createdAt: addDays(t0, -5), start: addDays(t0, -4), end: addDays(t0, 12),
+        actualDev: addDays(t0, -3), leadIds: [wb], collabIds: [lyc, zjh], vendor: "",
+        costEstimate: "6", costShare: "2.5", createdBy: wr, inbox: inboxFor([wb], -2),
+        tasks: [
+          { id: uid("t"), matter: "差异规则定义", progressDesc: "初稿完成", deliverable: "规则说明", createdAt: addDays(t0, -3) },
+          { id: uid("t"), matter: "核对引擎", progressDesc: "开发中", deliverable: "", createdAt: addDays(t0, -1) }
+        ],
+        progress: [
+          { id: uid("g"), bucket: "history", matter: "样例差异复盘", progressDesc: "梳理 5 类差异", deliverable: "案例集", createdAt: addDays(t0, -4) },
+          { id: uid("g"), bucket: "week_done", matter: "规则初稿评审", progressDesc: "提出 6 项修改", deliverable: "评审意见", createdAt: addDays(t0, -1) },
+          { id: uid("g"), bucket: "week_plan", matter: "引擎联调", targetDesc: "跑通日终样例", deliverable: "样例结果", createdAt: addDays(t0, 6) }
+        ]
+      }
+    ];
+
+    var sampleMeta = [
+      { reqDept: "财富管理部", reqContact: "张敏", hasAnnualContract: "否", systemNature: "业务连续性", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "自营业务部", reqContact: "陈浩", hasAnnualContract: "是", systemNature: "业务赋能", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "合规部", reqContact: "刘芳", hasAnnualContract: "是", systemNature: "监管刚性", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "研究所", reqContact: "周凯", hasAnnualContract: "否", systemNature: "业务赋能", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "财务部", reqContact: "孙倩", hasAnnualContract: "否", systemNature: "业务赋能", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "运维部", reqContact: "赵磊", hasAnnualContract: "是", systemNature: "业务连续性", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "财富管理部", reqContact: "王倩", hasAnnualContract: "否", systemNature: "业务赋能", totalInvest: "", annualOpsCost: "" },
+      { reqDept: "自营业务部", reqContact: "李楠", hasAnnualContract: "否", systemNature: "业务赋能", totalInvest: "", annualOpsCost: "" }
+    ];
+    projects.forEach(function (p, idx) {
+      var meta = sampleMeta[idx] || {};
+      p.funcDesc = p.funcDesc || p.matter || "";
+      p.reqDept = meta.reqDept || "";
+      p.reqContact = meta.reqContact || "";
+      p.hasAnnualContract = meta.hasAnnualContract || "";
+      p.systemNature = meta.systemNature || "";
+      p.totalInvest = meta.totalInvest || "";
+      p.annualOpsCost = meta.annualOpsCost || "";
+      normalizeProject(p);
+      (p.tasks || []).forEach(function (t) {
+        if (!t.createdBy) t.createdBy = p.createdBy || (p.leadIds && p.leadIds[0]) || null;
+      });
+      (p.progress || []).forEach(function (g) {
+        if (g.bucket === "history" && !g.archivedAt) g.archivedAt = g.createdAt || today();
+      });
+    });
+    persist(projects);
+    return projects;
+  }
+
+  PMLOG.Store = {
+    projects: [],
+
+    reload: async function () {
+      // 先把本地未推送的变更刷上云，再拉取，避免刷新冲掉刚加的任务
+      await flushPushCloud();
+      var cloud = await pullCloud();
+      if (cloud && cloud.length) {
+        this.projects = cloud.map(normalizeProject);
+        persist(this.projects);
+      } else {
+        this.projects = seedIfEmpty();
+        await pushCloud(this.projects);
+        await flushPushCloud();
+      }
+      return this;
+    },
+
+    /** 供页面在刷新/跳转前主动刷盘 */
+    flushCloud: function () {
+      return flushPushCloud();
+    },
+
+    /** 页面 pagehide / beforeunload 时尽力推送 */
+    beaconFlush: function () {
+      beaconPushCloud(this.projects);
+    },
+
+    save: function () {
+      // 保存前规范化，保证 tasks/progress 始终为数组
+      this.projects = (this.projects || []).map(normalizeProject);
+      persist(this.projects);
+      return pushCloud(this.projects);
+    },
+
+    nextSeq: function () {
+      var max = 0;
+      this.projects.forEach(function (p) { if (p.seq > max) max = p.seq; });
+      return max + 1;
+    },
+
+    byId: function (id) {
+      return this.projects.find(function (p) { return p.id === id; }) || null;
+    },
+
+    createProject: function (payload, actor, opts) {
+      opts = opts || {};
+      var now = today();
+      var inbox = {};
+      var recipients = [];
+      if (actor.role === "leader") {
+        (payload.leadIds || []).concat(payload.collabIds || []).forEach(function (id) {
+          var u = PMLOG.userById(id);
+          if (u && u.role === "employee" && recipients.indexOf(id) < 0) recipients.push(id);
+        });
+      } else {
+        (PMLOG.USERS || []).forEach(function (u) {
+          if (u.role === "leader") recipients.push(u.id);
+        });
+      }
+      recipients.forEach(function (id) {
+        inbox[id] = new Date().toISOString();
+      });
+
+      var createdBy = payload.createdBy || (actor && actor.id) || "";
+      var project = normalizeProject({
+        id: uid("p"),
+        seq: this.nextSeq(),
+        category: payload.category || "",
+        name: payload.name || "",
+        matter: payload.matter || "",
+        funcDesc: payload.funcDesc || payload.matter || "",
+        progressDesc: payload.progressDesc || "",
+        deliverable: payload.deliverable || "",
+        targetDesc: payload.targetDesc || "",
+        createdAt: payload.createdAt || now,
+        start: payload.start || "",
+        end: payload.end || "",
+        actualDev: payload.actualDev || "",
+        leadIds: (payload.leadIds || []).slice(),
+        collabIds: (payload.collabIds || []).slice(),
+        vendor: payload.vendor || "",
+        costEstimate: payload.costEstimate != null ? String(payload.costEstimate) : "",
+        costShare: payload.costShare != null ? String(payload.costShare) : "",
+        totalInvest: payload.totalInvest != null ? String(payload.totalInvest) : "",
+        annualOpsCost: payload.annualOpsCost != null ? String(payload.annualOpsCost) : "",
+        reqDept: payload.reqDept || "",
+        reqContact: payload.reqContact || "",
+        hasAnnualContract: payload.hasAnnualContract || "",
+        systemNature: payload.systemNature || "",
+        createdBy: createdBy,
+        inbox: inbox,
+        tasks: [],
+        progress: []
+      });
+      this.projects.push(project);
+      if (!opts.skipSave) this.save();
+      return project;
+    },
+
+    /** 批量导入：只在末尾 save 一次，减少云同步次数 */
+    importProjects: function (payloads, actor) {
+      var self = this;
+      var created = [];
+      (payloads || []).forEach(function (payload) {
+        created.push(self.createProject(payload, actor, { skipSave: true }));
+      });
+      if (created.length) this.save();
+      return created;
+    },
+
+    updateProject: function (id, patch) {
+      var p = this.byId(id);
+      if (!p) throw new Error("项目不存在");
+      Object.keys(patch).forEach(function (k) {
+        if (k === "id" || k === "seq" || k === "tasks" || k === "progress" || k === "inbox") return;
+        p[k] = patch[k];
+      });
+      this.save();
+      return p;
+    },
+
+    addTask: function (projectId, task) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var row = {
+        id: uid("t"),
+        matter: task.matter || "",
+        progressDesc: task.progressDesc || "",
+        deliverable: task.deliverable || "",
+        createdAt: task.createdAt || today(),
+        createdBy: task.createdBy || null
+      };
+      p.tasks = p.tasks || [];
+      p.tasks.push(row);
+      this.save();
+      return row;
+    },
+
+    updateTask: function (projectId, taskId, patch) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
+      if (!t) throw new Error("任务不存在");
+      Object.assign(t, patch);
+      this.save();
+      return t;
+    },
+
+    removeTask: function (projectId, taskId) {
+      var p = this.byId(projectId);
+      if (!p) return;
+      p.tasks = (p.tasks || []).filter(function (x) { return x.id !== taskId; });
+      this.save();
+    },
+
+    addProgress: function (projectId, row) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var item = {
+        id: uid("g"),
+        bucket: row.bucket || "history",
+        matter: row.matter || "",
+        progressDesc: row.progressDesc || "",
+        targetDesc: row.targetDesc || "",
+        deliverable: row.deliverable || "",
+        createdAt: row.createdAt || today(),
+        archivedAt: row.archivedAt || (row.bucket === "history" ? (row.archivedAt || today()) : "")
+      };
+      p.progress = p.progress || [];
+      p.progress.push(item);
+      this.save();
+      return item;
+    },
+
+    /**
+     * 归档：本周已完成 → 历史进度；下周计划 → 本周已完成；新下周计划清空。
+     * livePatches: { [progressId]: { matter, progressDesc, targetDesc, deliverable } }
+     * 用于归档前把页面上未点「保存」的编辑一并写入。
+     */
+    archiveWeek: function (projectId, livePatches) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      this.ensureWeekSingleton(projectId, "week_done");
+      this.ensureWeekSingleton(projectId, "week_plan");
+      p = this.byId(projectId);
+      if (livePatches && typeof livePatches === "object") {
+        (p.progress || []).forEach(function (g) {
+          var patch = livePatches[g.id];
+          if (patch && typeof patch === "object") Object.assign(g, patch);
+        });
+      }
+      var weekDone = (p.progress || []).find(function (g) { return g.bucket === "week_done"; });
+      var weekPlan = (p.progress || []).find(function (g) { return g.bucket === "week_plan"; });
+      var now = today();
+
+      if (weekDone && (weekDone.matter || weekDone.progressDesc || weekDone.deliverable)) {
+        p.progress.push({
+          id: uid("g"),
+          bucket: "history",
+          matter: weekDone.matter || "",
+          progressDesc: weekDone.progressDesc || "",
+          targetDesc: "",
+          deliverable: weekDone.deliverable || "",
+          createdAt: weekDone.createdAt || now,
+          archivedAt: now
+        });
+      }
+
+      if (weekDone && weekPlan) {
+        weekDone.matter = weekPlan.matter || "";
+        weekDone.progressDesc = weekPlan.targetDesc || weekPlan.progressDesc || "";
+        weekDone.deliverable = weekPlan.deliverable || "";
+        weekDone.targetDesc = "";
+        weekDone.createdAt = now;
+      }
+
+      if (weekPlan) {
+        weekPlan.matter = "";
+        weekPlan.progressDesc = "";
+        weekPlan.targetDesc = "";
+        weekPlan.deliverable = "";
+        weekPlan.createdAt = now;
+      }
+
+      this.save();
+      return p;
+    },
+
+    updateProgress: function (projectId, progressId, patch) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var g = (p.progress || []).find(function (x) { return x.id === progressId; });
+      if (!g) throw new Error("进度不存在");
+      Object.assign(g, patch);
+      this.save();
+      return g;
+    },
+
+    removeProgress: function (projectId, progressId) {
+      var p = this.byId(projectId);
+      if (!p) return;
+      p.progress = (p.progress || []).filter(function (x) { return x.id !== progressId; });
+      this.save();
+    },
+
+    /** 本周已完成 / 下周计划：各仅保留一条；若无则创建空行。opts.skipSave 便于批量后只 save 一次 */
+    ensureWeekSingleton: function (projectId, bucket, opts) {
+      opts = opts || {};
+      var p = this.byId(projectId);
+      if (!p) return null;
+      normalizeProject(p);
+      var rows = p.progress.filter(function (g) { return g.bucket === bucket; });
+      var changed = false;
+      var result = null;
+      if (rows.length === 0) {
+        var created = {
+          id: uid("g"),
+          bucket: bucket,
+          matter: "",
+          progressDesc: "",
+          targetDesc: "",
+          deliverable: "",
+          createdAt: today()
+        };
+        p.progress.push(created);
+        changed = true;
+        result = created;
+      } else if (rows.length > 1) {
+        var keep = rows[0];
+        var restIds = {};
+        rows.slice(1).forEach(function (r) { restIds[r.id] = true; });
+        p.progress = p.progress.filter(function (g) {
+          return g.bucket !== bucket || !restIds[g.id];
+        });
+        changed = true;
+        result = keep;
+      } else {
+        result = rows[0];
+      }
+      if (changed && !opts.skipSave) this.save();
+      return result;
+    },
+
+    /**
+     * 打开详情时补齐本周/下周行。
+     * 仅在确有新建/去重时 save，避免「已有进度的项目」每次打开都空推一次抢写。
+     */
+    ensureDetailProgress: function (projectId) {
+      var p = this.byId(projectId);
+      if (!p) return { weekDone: null, weekPlan: null };
+      normalizeProject(p);
+      var needSave = false;
+      function ensureBucket(bucket) {
+        var rows = p.progress.filter(function (g) { return g.bucket === bucket; });
+        if (rows.length === 0) {
+          var created = {
+            id: uid("g"),
+            bucket: bucket,
+            matter: "",
+            progressDesc: "",
+            targetDesc: "",
+            deliverable: "",
+            createdAt: today()
+          };
+          p.progress.push(created);
+          needSave = true;
+          return created;
+        }
+        if (rows.length > 1) {
+          var keep = rows[0];
+          var restIds = {};
+          rows.slice(1).forEach(function (r) { restIds[r.id] = true; });
+          p.progress = p.progress.filter(function (g) {
+            return g.bucket !== bucket || !restIds[g.id];
+          });
+          needSave = true;
+          return keep;
+        }
+        return rows[0];
+      }
+      var a = ensureBucket("week_done");
+      var b = ensureBucket("week_plan");
+      if (needSave) this.save();
+      return { weekDone: a, weekPlan: b };
+    },
+
+    /** 按项目创建日与登录当日的日历日差着色：第1天红、第2天橙、第3天绿，>3天默认 */
+    highlightClass: function (project) {
+      if (!project || !project.createdAt) return "";
+      var created = new Date(String(project.createdAt).slice(0, 10) + "T12:00:00");
+      if (isNaN(created.getTime())) return "";
+      var a = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+      var n = new Date();
+      var b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+      var day = Math.floor((b - a) / 86400000) + 1;
+      if (day === 1) return "hl-day1";
+      if (day === 2) return "hl-day2";
+      if (day === 3) return "hl-day3";
+      return "";
+    },
+
+    relatedToUser: function (project, userId) {
+      if (!project || !userId) return false;
+      if (project.createdBy === userId) return true;
+      if ((project.leadIds || []).indexOf(userId) >= 0) return true;
+      if ((project.collabIds || []).indexOf(userId) >= 0) return true;
+      return false;
+    }
+  };
+})(window.PMLOG);

@@ -37,4 +37,6 @@ window.PMLOG_CONFIG = {
 };
 `;
 writeFileSync(resolve(root, "prototypes/config.js"), out, "utf8");
-console.log("Wrote prototypes/config.js");
+writeFileSync(resolve(root, "local/config.js"), out, "utf8");
+writeFileSync(resolve(root, "config.js"), out, "utf8");
+console.log("Wrote prototypes/config.js, local/config.js, config.js");

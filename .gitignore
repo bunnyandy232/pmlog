@@ -14,3 +14,7 @@ prototypes/*.png
 .vercel
 .env*
 prototypes/config.js
+
+local/config.js
+config.js
+

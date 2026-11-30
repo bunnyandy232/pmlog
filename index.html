@@ -4,10 +4,430 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <script>location.replace("/prototypes/");</script>
-  <meta http-equiv="refresh" content="0; url=/prototypes/" />
+  <link rel="stylesheet" href="app.css?v=20261130m" />
+  <script>
+    (function () {
+      // 每次进入/刷新默认深色主题
+      localStorage.setItem("pmlog_theme", "dark");
+      document.documentElement.setAttribute("data-theme", "dark");
+    })();
+  </script>
 </head>
 <body>
-  <p><a href="/prototypes/">进入 PMLog</a></p>
+  <div id="boot-splash" class="boot-splash" aria-live="polite">
+    <div class="boot-brand">PM<span>Log</span></div>
+    <p class="boot-text">加载中…</p>
+  </div>
+
+  <!-- 登录：默认展示，避免脚本加载期间整页空白 -->
+  <div id="view-login" class="login-page">
+    <div class="login-card">
+      <div class="brand-lockup">
+        <div class="brand">PM<span>Log</span></div>
+        <span class="brand-sub">云端试运行测试环境</span>
+      </div>
+      <p class="lead" id="login-lead">技术部门工作日志与项目管理。账号由管理员分配。</p>
+      <div class="theme-picker login-theme">
+        <label for="theme-select-login">主题</label>
+        <select id="theme-select-login" class="theme-select" aria-label="主题颜色">
+          <option value="dark" selected>深色</option>
+          <option value="light">浅色</option>
+        </select>
+      </div>
+      <form id="login-form" action="#" method="post" onsubmit="return false;">
+        <label for="login-username">登录名</label>
+        <input id="login-username" autocomplete="username" required placeholder="如 wr / lzy" />
+        <label for="login-password">密码</label>
+        <input id="login-password" type="password" autocomplete="current-password" required placeholder="Pmlog@123" />
+        <p class="form-error hidden" id="login-error"></p>
+        <button type="submit" id="login-submit" class="btn btn-primary btn-login" disabled aria-busy="true">加载中…</button>
+      </form>
+      <p class="path" id="login-path">数据保存在本机浏览器 localStorage</p>
+    </div>
+  </div>
+
+  <div id="view-app" class="hidden">
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand-lockup topbar-brand">
+          <a href="#/" class="brand-inline" id="brand-home" title="返回首页" aria-label="返回首页">PM<span>Log</span></a>
+          <span class="brand-sub">云端试运行测试环境</span>
+        </div>
+        <div class="topbar-meta">
+          <div class="item"><span class="label">当前时间</span><span class="value" id="top-datetime">—</span></div>
+          <div class="item"><span class="label">条线</span><span class="value" id="top-line">—</span></div>
+          <div class="item"><span class="label">登录人</span><span class="value" id="top-name">—</span></div>
+          <div class="item"><span class="label">角色</span><span class="value" id="top-role">—</span></div>
+        </div>
+        <div class="theme-picker topbar-theme">
+          <span class="label">主题</span>
+          <select id="theme-select-app" class="theme-select" aria-label="主题颜色">
+            <option value="dark" selected>深色</option>
+            <option value="light">浅色</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-ghost hidden" id="btn-users">权限管理</button>
+        <button type="button" class="btn btn-ghost" id="btn-logout">退出</button>
+      </header>
+
+      <main id="view-users" class="page hidden">
+        <div class="detail-top">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-home-users">← 返回列表</button>
+        </div>
+        <section class="panel" id="sec-users">
+          <div class="section-head">
+            <h2 style="margin:0">用户管理</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-user-new">+ 新增用户</button>
+          </div>
+          <p class="hint">登录名用姓名拼音首字母。特殊管理员 admin001 可管理管理员。</p>
+          <div id="user-form-wrap" class="project-form-card hidden">
+            <div class="project-form-head"><h3 id="user-form-title">新增用户</h3></div>
+            <form id="user-form" class="pf-grid dense">
+              <input type="hidden" id="uf-id" />
+              <div class="form-row">
+                <label for="uf-role">角色</label>
+                <select id="uf-role" required>
+                  <option value="employee">员工</option>
+                  <option value="leader">领导</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="uf-name">姓名</label>
+                <input id="uf-name" required />
+              </div>
+              <div class="form-row">
+                <label for="uf-login">登录名</label>
+                <input id="uf-login" required />
+              </div>
+              <div class="form-row">
+                <label for="uf-username">库内账号</label>
+                <input id="uf-username" required />
+              </div>
+              <div class="form-row">
+                <label for="uf-line">条线</label>
+                <select id="uf-line" required></select>
+              </div>
+              <div class="form-row" id="uf-password-row">
+                <label for="uf-password">初始密码</label>
+                <input id="uf-password" type="password" autocomplete="new-password" />
+              </div>
+              <div class="form-actions full">
+                <button type="button" class="btn btn-ghost btn-sm" id="uf-cancel">取消</button>
+                <button type="submit" class="btn btn-primary btn-sm">保存</button>
+              </div>
+            </form>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table table-solid" id="user-admin-table">
+              <thead>
+                <tr>
+                  <th>登录名</th>
+                  <th>库内账号</th>
+                  <th>姓名</th>
+                  <th>角色</th>
+                  <th>条线</th>
+                  <th>状态</th>
+                  <th>改密</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-admin-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="sec-ip-blocks">
+          <div class="section-head">
+            <h2 style="margin:0">登录 IP 封锁</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-ip-refresh">刷新</button>
+          </div>
+          <p class="hint">同一 IP 连续 5 次密码错误将封锁 6 小时。可在此提前解除。</p>
+          <div class="table-wrap">
+            <table class="data-table table-solid" id="ip-blocks-table">
+              <thead>
+                <tr>
+                  <th>IP</th>
+                  <th>失败次数</th>
+                  <th>封锁至</th>
+                  <th>剩余</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="ip-blocks-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <main id="view-home" class="page">
+        <section class="panel panel-compact" id="mod-filter">
+          <div class="section-head compact">
+            <h2>员工筛选</h2>
+            <div class="form-actions" id="filter-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-clear">清空（全员）</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-all">全选</button>
+            </div>
+          </div>
+          <p class="hint tight" id="filter-hint"></p>
+          <div class="roster-by-line" id="roster-grid"></div>
+        </section>
+
+        <section class="panel" id="mod-kpis">
+          <div class="section-head compact"><h2>数据视图</h2></div>
+          <div class="kpi-board">
+            <div class="kpi-block">
+              <div class="kpi-head">
+                <span class="kpi-label">项目数量</span>
+                <strong class="kpi-num" id="kpi-projects">0</strong>
+              </div>
+              <div class="cat-stats" id="kpi-projects-by-cat"></div>
+            </div>
+            <div class="kpi-block">
+              <div class="kpi-head">
+                <span class="kpi-label">任务数量</span>
+                <strong class="kpi-num" id="kpi-tasks">0</strong>
+              </div>
+              <div class="cat-stats" id="kpi-tasks-by-cat"></div>
+            </div>
+            <div class="kpi-block kpi-team">
+              <div class="kpi-head">
+                <span class="kpi-label">团队成员</span>
+                <strong class="kpi-num" id="kpi-team">0</strong>
+              </div>
+              <div class="muted">中心主管+财富+自营资管+中后台+风控合规</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="mod-list">
+          <div class="section-head compact list-head">
+            <div class="list-head-left">
+              <h2>项目明细</h2>
+              <label class="list-search" for="project-search">
+                <span class="sr-only">按项目名称搜索</span>
+                <input type="search" id="project-search" placeholder="按项目名称搜索" autocomplete="off" />
+              </label>
+            </div>
+            <div class="form-actions list-actions-main">
+              <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新建项目</button>
+              <button type="button" class="btn btn-primary btn-emphasis" id="btn-import-project" title="支持导入 xlsx（不含序号列）">导入项目</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-download-import-template" title="含人员下拉；协同多人用顿号分隔">下载导入模板</button>
+              <input type="file" id="import-project-file" class="sr-only" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-week">导出项目周报</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-detail">导出项目明细</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="project-table">
+              <thead>
+                <tr>
+                  <th>序号</th>
+                  <th>项目类别</th>
+                  <th>项目名称</th>
+                  <th>责任人</th>
+                  <th>项目任务</th>
+                  <th>计划完成时间</th>
+                  <th>创建时间</th>
+                </tr>
+              </thead>
+              <tbody id="project-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <main id="view-detail" class="page hidden">
+        <div class="detail-top">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-home">← 返回列表</button>
+          <div class="detail-title">
+            <span class="muted">创建</span> <span id="d-created-label">—</span>
+          </div>
+        </div>
+
+        <section class="panel" id="mod-basic">
+          <div class="section-head compact">
+            <h2>项目基础信息</h2>
+            <div class="form-actions" id="basic-actions-view">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-edit-basic">编辑</button>
+            </div>
+            <div class="form-actions hidden" id="basic-actions-edit">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-save-basic">保存</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-basic">取消</button>
+            </div>
+          </div>
+          <input type="hidden" id="d-id" />
+          <div id="basic-view" class="info-grid info-grid-basic">
+            <div class="info-item"><span class="k">项目类别</span><span class="v" id="v-category">—</span></div>
+            <div class="info-item"><span class="k">项目名称</span><span class="v" id="v-name">—</span></div>
+            <div class="info-item"><span class="k">创建人</span><span class="v" id="v-creator">—</span></div>
+            <div class="info-item"><span class="k">项目创建时间</span><span class="v" id="v-created">—</span></div>
+            <div class="info-item"><span class="k">牵头责任人</span><span class="v" id="v-leads">—</span></div>
+            <div class="info-item"><span class="k">协同责任人</span><span class="v" id="v-collabs">—</span></div>
+            <div class="info-item"><span class="k">需求提出部门</span><span class="v" id="v-req-dept">—</span></div>
+            <div class="info-item"><span class="k">需求部门对接人</span><span class="v" id="v-req-contact">—</span></div>
+            <div class="info-item"><span class="k">计划开始时间</span><span class="v" id="v-start">—</span></div>
+            <div class="info-item"><span class="k">计划完成时间</span><span class="v" id="v-end">—</span></div>
+            <div class="info-item"><span class="k">实际开发时间</span><span class="v" id="v-actual">—</span></div>
+            <div class="info-item"><span class="k">厂商</span><span class="v" id="v-vendor">—</span></div>
+            <div class="info-item muted-field"><span class="k">预计成本（万元）</span><span class="v" id="v-cost">—</span></div>
+            <div class="info-item muted-field"><span class="k">分摊成本（万元）</span><span class="v" id="v-share">—</span></div>
+            <div class="info-item muted-field"><span class="k">建设总投入（万元）</span><span class="v" id="v-total-invest">—</span></div>
+            <div class="info-item muted-field"><span class="k">年运维费用（万元）</span><span class="v" id="v-ops-cost">—</span></div>
+            <div class="info-item"><span class="k">是否有年度合同</span><span class="v" id="v-annual-contract">—</span></div>
+            <div class="info-item"><span class="k">系统性质</span><span class="v" id="v-system-nature">—</span></div>
+            <div class="info-item span-all func-desc-item"><span class="k">功能描述</span><span class="v" id="v-func-desc">—</span></div>
+          </div>
+          <form id="basic-form" class="pf-grid dense pf-grid-basic hidden">
+            <div class="form-row"><label for="d-category">项目类别</label><select id="d-category" required></select></div>
+            <div class="form-row"><label for="d-name">项目名称</label><input id="d-name" required /></div>
+            <div class="form-row"><label>创建人</label><input id="d-creator" readonly class="readonly-field" /></div>
+            <div class="form-row"><label>项目创建时间</label><input id="d-created" readonly class="readonly-field" /></div>
+            <div class="form-row full"><label>牵头责任人</label><div class="chip-picker" id="d-leads" data-picker="leads"></div></div>
+            <div class="form-row full"><label>协同责任人</label><div class="chip-picker" id="d-collabs" data-picker="collabs"></div></div>
+            <div class="form-row">
+              <label>需求提出部门</label>
+              <div class="ms-select" id="d-req-dept" data-placeholder="请选择部门（可多选）"></div>
+            </div>
+            <div class="form-row"><label for="d-req-contact">需求部门对接人</label><input id="d-req-contact" /></div>
+            <div class="form-row"><label for="d-start">计划开始时间</label><input type="date" id="d-start" /></div>
+            <div class="form-row"><label for="d-end">计划完成时间</label><input type="date" id="d-end" /></div>
+            <div class="form-row"><label for="d-actual">实际开发时间</label><input type="date" id="d-actual" /></div>
+            <div class="form-row"><label for="d-vendor">厂商</label><input id="d-vendor" /></div>
+            <div class="form-row"><label for="d-cost">预计成本（万元）</label><input id="d-cost" disabled class="field-disabled" title="暂时不用填写" /></div>
+            <div class="form-row"><label for="d-share">分摊成本（万元）</label><input id="d-share" disabled class="field-disabled" title="暂时不用填写" /></div>
+            <div class="form-row"><label for="d-total-invest">建设总投入（万元）</label><input id="d-total-invest" disabled class="field-disabled" title="暂时不用填写" /></div>
+            <div class="form-row"><label for="d-ops-cost">年运维费用（万元）</label><input id="d-ops-cost" disabled class="field-disabled" title="暂时不用填写" /></div>
+            <div class="form-row"><label for="d-annual-contract">是否有年度合同</label><select id="d-annual-contract"></select></div>
+            <div class="form-row"><label for="d-system-nature">系统性质</label><select id="d-system-nature"></select></div>
+            <div class="form-row full func-desc-row"><label for="d-func-desc">功能描述</label><textarea id="d-func-desc" rows="6"></textarea></div>
+          </form>
+        </section>
+
+        <section class="panel" id="mod-tasks">
+          <div class="section-head compact">
+            <h2>项目任务信息</h2>
+            <div class="form-actions" id="task-actions-view">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-edit-tasks">编辑</button>
+            </div>
+            <div class="form-actions hidden" id="task-actions-edit">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-task">+ 添加任务</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-save-tasks">保存</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-tasks">取消</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table table-solid" id="task-table">
+              <colgroup>
+                <col class="col-task-matter" />
+                <col class="col-task-desc" />
+                <col class="col-task-deliver" />
+                <col class="col-task-date" />
+                <col class="col-task-creator" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>事项/功能</th>
+                  <th>完成情况描述</th>
+                  <th>交付物</th>
+                  <th>创建时间</th>
+                  <th>创建人</th>
+                </tr>
+              </thead>
+              <tbody id="task-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="mod-progress">
+          <div class="section-head compact"><h2>项目进度信息</h2></div>
+          <p class="hint tight">历史归档记录（只读）</p>
+          <div class="table-wrap">
+            <table class="data-table table-solid table-archived" id="history-table">
+              <colgroup>
+                <col class="col-hist-seq" />
+                <col class="col-hist-matter" />
+                <col class="col-hist-desc" />
+                <col class="col-hist-deliver" />
+                <col class="col-hist-time" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>序号</th>
+                  <th>事项/功能</th>
+                  <th>完成情况描述</th>
+                  <th>交付物</th>
+                  <th>归档时间</th>
+                </tr>
+              </thead>
+              <tbody id="prog-history"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="mod-week">
+          <div class="section-head compact">
+            <h2 class="mod-title-strong">完成情况/工作计划</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table table-solid" id="week-compare-table">
+              <colgroup>
+                <col class="col-week-type" />
+                <col class="col-week-matter" />
+                <col class="col-week-mid" />
+                <col class="col-week-deliver" />
+                <col class="col-week-action" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>类型</th>
+                  <th>事项/功能</th>
+                  <th>完成情况 / 预计目标</th>
+                  <th>交付物</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="prog-week-compare"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="modal-mask hidden" id="modal-new">
+      <div class="modal modal-dense">
+        <div class="modal-head">
+          <h3>新建项目</h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="modal-close">关闭</button>
+        </div>
+        <form id="new-form" class="pf-grid dense">
+          <div class="form-row"><label for="n-category">项目类别 *</label><select id="n-category" required></select></div>
+          <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
+          <div class="form-row"><label for="n-matter">事项/功能 <span class="req-emp">*</span></label><input id="n-matter" /></div>
+          <div class="form-row"><label for="n-start">计划开始时间 <span class="req-emp">*</span></label><input type="date" id="n-start" /></div>
+          <div class="form-row"><label for="n-end">计划完成时间 <span class="req-emp">*</span></label><input type="date" id="n-end" /></div>
+          <div class="form-row full"><label>牵头责任人 *</label><div class="chip-picker" id="n-leads" data-picker="leads"></div></div>
+          <div class="form-row full"><label>协同责任人</label><div class="chip-picker" id="n-collabs" data-picker="collabs"></div></div>
+          <div class="form-actions full">
+            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="modal-cancel">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" id="btn-back-top" class="back-top hidden" aria-label="返回顶部" title="返回顶部">
+    <span class="back-top-arrow" aria-hidden="true"></span>
+  </button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
+  <script src="config.js?v=20261130m" defer></script>
+  <script src="supabase-client.js?v=20261130m" defer></script>
+  <script src="data.js?v=20261130m" defer></script>
+  <script src="admin-users.js?v=20261130m" defer></script>
+  <script src="admin-api.js?v=20261130m" defer></script>
+  <script src="auth.js?v=20261130m" defer></script>
+  <script src="store.js?v=20261130m" defer></script>
+  <script src="app.js?v=20261130m" defer></script>
 </body>
 </html>

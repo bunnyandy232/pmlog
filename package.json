@@ -8,9 +8,14 @@
     "seed:users": "node supabase/seed-users.mjs",
     "setup": "node scripts/write-config.mjs && node supabase/seed.mjs",
     "serve": "npx --yes serve prototypes -p 5173",
-    "build": "node scripts/write-config.mjs"
+    "serve:local": "npx --yes serve local -p 5173",
+    "build": "node scripts/write-config.mjs && node scripts/sync-static.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "pinyin-pro": "^3.29.5"
+  },
+  "devDependencies": {
+    "exceljs": "^4.4.0"
   }
 }
