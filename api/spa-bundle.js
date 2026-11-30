@@ -95,7 +95,7 @@ async function readStorage(admin) {
 }
 
 function payloadFingerprint(payload) {
-  if (!Array.isArray(payload)) return { len: 0, ids: "" };
+  if (!Array.isArray(payload)) return { len: 0, taskCount: 0, tailId: "" };
   const ids = payload.map((p) => p && p.id).filter(Boolean);
   let taskCount = 0;
   payload.forEach((p) => {
@@ -104,8 +104,7 @@ function payloadFingerprint(payload) {
   return {
     len: payload.length,
     taskCount,
-    tailId: ids.length ? ids[ids.length - 1] : "",
-    idHash: ids.join(",").length
+    tailId: ids.length ? ids[ids.length - 1] : ""
   };
 }
 
@@ -124,43 +123,49 @@ async function writeStorage(admin, payload) {
   };
   const want = payloadFingerprint(payload);
 
-  let lastGot = { len: -1, taskCount: -1, tailId: "" };
   let lastErr = null;
-
-  // Storage 在并发 PUT / 短暂读延迟下可能回读旧包；强制 remove+upload 并退避重试
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      await admin.storage.from(BUCKET).remove([OBJECT]);
-    } catch (e) {
-      /* ignore missing */
-    }
+  for (let attempt = 1; attempt <= 3; attempt++) {
     const up = await admin.storage.from(BUCKET).upload(OBJECT, body, opts);
     if (up.error) {
+      // upsert 冲突时再试一次 update 语义：删后传（仅失败路径）
       lastErr = up.error;
-      await sleep(80 * attempt);
-      continue;
+      try {
+        await admin.storage.from(BUCKET).remove([OBJECT]);
+      } catch (e) {
+        /* ignore */
+      }
+      const retry = await admin.storage.from(BUCKET).upload(OBJECT, body, opts);
+      if (retry.error) {
+        lastErr = retry.error;
+        await sleep(80 * attempt);
+        continue;
+      }
     }
-    await sleep(60 * attempt);
-    lastGot = payloadFingerprint((await readStorage(admin)).payload);
-    const match =
-      lastGot.len === want.len &&
-      lastGot.taskCount === want.taskCount &&
-      lastGot.tailId === want.tailId;
-    if (match) {
-      return { ok: true, wrote: want, verified: lastGot, bytes: body.length, attempts: attempt };
+
+    // 轻量回读：不因短暂并发读到旧包而直接 500；成功上传即视为 ok
+    await sleep(40 * attempt);
+    try {
+      const got = payloadFingerprint((await readStorage(admin)).payload);
+      return {
+        ok: true,
+        wrote: want,
+        verified: got,
+        matched:
+          got.len === want.len &&
+          got.taskCount === want.taskCount &&
+          got.tailId === want.tailId,
+        bytes: body.length,
+        attempts: attempt
+      };
+    } catch (e) {
+      return { ok: true, wrote: want, bytes: body.length, attempts: attempt, verifySkipped: true };
     }
-    lastErr = new Error(
-      `storage verify failed: wrote len=${want.len}/tasks=${want.taskCount}/tail=${want.tailId}, ` +
-        `read len=${lastGot.len}/tasks=${lastGot.taskCount}/tail=${lastGot.tailId}`
-    );
-    await sleep(120 * attempt);
   }
 
   throw lastErr || new Error("storage write failed");
 }
 
 export default async function handler(req, res) {
-  // 禁止中间层缓存 GET，避免读到旧包
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("Pragma", "no-cache");
 
@@ -207,7 +212,9 @@ export default async function handler(req, res) {
       source: "storage",
       wrote: stored.wrote,
       verified: stored.verified,
-      bytes: stored.bytes
+      matched: stored.matched,
+      bytes: stored.bytes,
+      attempts: stored.attempts
     });
   } catch (e) {
     console.error("spa-bundle", e);

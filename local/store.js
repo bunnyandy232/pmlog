@@ -22,7 +22,54 @@ window.PMLOG = window.PMLOG || {};
     if (!p.inbox || typeof p.inbox !== "object") p.inbox = {};
     if (!Array.isArray(p.leadIds)) p.leadIds = [];
     if (!Array.isArray(p.collabIds)) p.collabIds = [];
+    if (p.updatedAt == null || isNaN(Number(p.updatedAt))) p.updatedAt = 0;
+    else p.updatedAt = Number(p.updatedAt);
     return p;
+  }
+
+  function touchProject(p) {
+    if (!p || typeof p !== "object") return p;
+    p.updatedAt = Date.now();
+    return p;
+  }
+
+  function projectContentScore(p) {
+    if (!p) return 0;
+    var score = (p.tasks || []).length * 10;
+    (p.progress || []).forEach(function (g) {
+      score += 1;
+      if (g && (g.matter || g.progressDesc || g.targetDesc || g.deliverable)) score += 5;
+    });
+    return score;
+  }
+
+  /** 按项目合并：updatedAt 新的优先；相同时保留任务/进度更完整的一侧 */
+  function preferProject(a, b) {
+    normalizeProject(a);
+    normalizeProject(b);
+    var ta = Number(a.updatedAt) || 0;
+    var tb = Number(b.updatedAt) || 0;
+    if (ta !== tb) return ta > tb ? a : b;
+    var sa = projectContentScore(a);
+    var sb = projectContentScore(b);
+    if (sa !== sb) return sa > sb ? a : b;
+    return b;
+  }
+
+  function mergeProjectLists(cloudList, localList) {
+    var map = {};
+    (cloudList || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      map[p.id] = normalizeProject(p);
+    });
+    (localList || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      normalizeProject(p);
+      map[p.id] = map[p.id] ? preferProject(map[p.id], p) : p;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      return (Number(a.seq) || 0) - (Number(b.seq) || 0);
+    });
   }
 
   function uid(prefix) {
@@ -117,12 +164,14 @@ window.PMLOG = window.PMLOG || {};
         try {
           var token = await accessToken();
           if (!token) {
-            // 无 token 时把快照放回，避免静默丢写入
             if (!pushPending) pushPending = snapshot;
             break;
           }
-          // 发送前再深拷贝，纳入 await 期间对同一对象的后续本地写入
-          var bodyPayload = JSON.parse(JSON.stringify(snapshot));
+          // 先拉云端再按项目合并，避免整包旧快照把别处刚写入的任务/周报盖掉
+          var cloud = null;
+          try { cloud = await pullCloud(); } catch (e) { cloud = null; }
+          var merged = mergeProjectLists(cloud || [], snapshot || []);
+          var bodyPayload = JSON.parse(JSON.stringify(merged));
           var res = await fetch("/api/spa-bundle", {
             method: "PUT",
             headers: {
@@ -136,7 +185,6 @@ window.PMLOG = window.PMLOG || {};
             try { data = await res.json(); } catch (e) { /* ignore */ }
             console.warn("spa-bundle push", (data && data.error) || res.status);
             failStreak += 1;
-            // 失败则短暂退避后重试；若期间已有更新快照则改发最新版
             if (!pushPending) pushPending = snapshot;
             if (failStreak >= 5) break;
             await new Promise(function (r) { setTimeout(r, 300 * failStreak); });
@@ -426,12 +474,23 @@ window.PMLOG = window.PMLOG || {};
     projects: [],
 
     reload: async function () {
-      // 先把本地未推送的变更刷上云，再拉取，避免刷新冲掉刚加的任务
+      // 先刷本地；再与云端按项目合并（保留 updatedAt 更新、任务/周报更完整的一侧）
+      var localBefore = (this.projects && this.projects.length)
+        ? this.projects
+        : (loadRaw() || []);
       await flushPushCloud();
       var cloud = await pullCloud();
       if (cloud && cloud.length) {
-        this.projects = cloud.map(normalizeProject);
+        this.projects = mergeProjectLists(cloud, localBefore).map(normalizeProject);
         persist(this.projects);
+        // 若本地有更新内容，合并后再推一次，把获胜结果落到云端
+        await pushCloud(this.projects);
+        await flushPushCloud();
+      } else if (localBefore && localBefore.length) {
+        this.projects = localBefore.map(normalizeProject);
+        persist(this.projects);
+        await pushCloud(this.projects);
+        await flushPushCloud();
       } else {
         this.projects = seedIfEmpty();
         await pushCloud(this.projects);
@@ -515,7 +574,8 @@ window.PMLOG = window.PMLOG || {};
         createdBy: createdBy,
         inbox: inbox,
         tasks: [],
-        progress: []
+        progress: [],
+        updatedAt: Date.now()
       });
       this.projects.push(project);
       if (!opts.skipSave) this.save();
@@ -537,9 +597,10 @@ window.PMLOG = window.PMLOG || {};
       var p = this.byId(id);
       if (!p) throw new Error("项目不存在");
       Object.keys(patch).forEach(function (k) {
-        if (k === "id" || k === "seq" || k === "tasks" || k === "progress" || k === "inbox") return;
+        if (k === "id" || k === "seq" || k === "tasks" || k === "progress" || k === "inbox" || k === "updatedAt") return;
         p[k] = patch[k];
       });
+      touchProject(p);
       this.save();
       return p;
     },
@@ -557,6 +618,7 @@ window.PMLOG = window.PMLOG || {};
       };
       p.tasks = p.tasks || [];
       p.tasks.push(row);
+      touchProject(p);
       this.save();
       return row;
     },
@@ -567,6 +629,7 @@ window.PMLOG = window.PMLOG || {};
       var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
       if (!t) throw new Error("任务不存在");
       Object.assign(t, patch);
+      touchProject(p);
       this.save();
       return t;
     },
@@ -575,6 +638,7 @@ window.PMLOG = window.PMLOG || {};
       var p = this.byId(projectId);
       if (!p) return;
       p.tasks = (p.tasks || []).filter(function (x) { return x.id !== taskId; });
+      touchProject(p);
       this.save();
     },
 
@@ -593,6 +657,7 @@ window.PMLOG = window.PMLOG || {};
       };
       p.progress = p.progress || [];
       p.progress.push(item);
+      touchProject(p);
       this.save();
       return item;
     },
@@ -647,6 +712,7 @@ window.PMLOG = window.PMLOG || {};
         weekPlan.createdAt = now;
       }
 
+      touchProject(p);
       this.save();
       return p;
     },
@@ -657,6 +723,7 @@ window.PMLOG = window.PMLOG || {};
       var g = (p.progress || []).find(function (x) { return x.id === progressId; });
       if (!g) throw new Error("进度不存在");
       Object.assign(g, patch);
+      touchProject(p);
       this.save();
       return g;
     },
@@ -665,6 +732,7 @@ window.PMLOG = window.PMLOG || {};
       var p = this.byId(projectId);
       if (!p) return;
       p.progress = (p.progress || []).filter(function (x) { return x.id !== progressId; });
+      touchProject(p);
       this.save();
     },
 
@@ -702,7 +770,10 @@ window.PMLOG = window.PMLOG || {};
       } else {
         result = rows[0];
       }
-      if (changed && !opts.skipSave) this.save();
+      if (changed) {
+        touchProject(p);
+        if (!opts.skipSave) this.save();
+      }
       return result;
     },
 
@@ -745,7 +816,10 @@ window.PMLOG = window.PMLOG || {};
       }
       var a = ensureBucket("week_done");
       var b = ensureBucket("week_plan");
-      if (needSave) this.save();
+      if (needSave) {
+        touchProject(p);
+        this.save();
+      }
       return { weekDone: a, weekPlan: b };
     },
 

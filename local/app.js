@@ -618,9 +618,14 @@
     document.getElementById("btn-back-home-users").onclick = function () { location.hash = "#/"; };
     var brandHome = document.getElementById("brand-home");
     if (brandHome) {
-      brandHome.onclick = function (e) {
+      brandHome.onclick = async function (e) {
         e.preventDefault();
-        // 点击 Logo：回到首页并整页刷新
+        // 点击 Logo：先刷云再刷新，避免未推送的任务/周报丢失
+        try {
+          if (PMLOG.Store && typeof PMLOG.Store.flushCloud === "function") {
+            await PMLOG.Store.flushCloud();
+          }
+        } catch (err) { /* ignore */ }
         if (location.hash !== "#/") location.hash = "#/";
         location.reload();
       };
@@ -1319,6 +1324,8 @@
       taskEditMode = false;
       alert("任务信息已保存");
       fillDetail(PMLOG.Store.byId(currentDetailId));
+      // 回到首页时列表立即反映；并尽量刷云，降低刷新丢数
+      if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
     };
     document.getElementById("btn-add-task").onclick = function () {
       if (!currentDetailId || !taskEditMode) return;
@@ -1411,8 +1418,9 @@
           return String(a.archivedAt || a.createdAt || "").localeCompare(String(b.archivedAt || b.createdAt || ""));
         });
       document.getElementById("prog-history").innerHTML = renderHistory(history);
-      var weekDone = PMLOG.Store.ensureWeekSingleton(p.id, "week_done");
-      var weekPlan = PMLOG.Store.ensureWeekSingleton(p.id, "week_plan");
+      // 仅读取/补齐，不在渲染时 save，避免与加任务/保存周报抢写
+      var weekDone = PMLOG.Store.ensureWeekSingleton(p.id, "week_done", { skipSave: true });
+      var weekPlan = PMLOG.Store.ensureWeekSingleton(p.id, "week_plan", { skipSave: true });
       document.getElementById("prog-week-compare").innerHTML = renderWeekCompare(weekDone, weekPlan);
     }
 
@@ -1423,6 +1431,7 @@
         var tr = saveBtn.closest("tr[data-gid]");
         if (!flushWeekRow(tr)) return;
         var bucket = tr.getAttribute("data-bucket");
+        if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
         alert(bucket === "week_plan" ? "下周工作计划已保存" : "本周已完成工作已保存");
         return;
       }
