@@ -788,6 +788,17 @@
 
       // 协同责任人：一人，或多人用中文顿号「、」分隔（姓名须与系统人员一致）
       var collab = resolveUserIds(rowGet(row, ["协同责任人"]));
+      // 协同不得包含牵头：重叠则整批导入拦截（见 importProjectsFromWorkbook）
+      var overlapIds = (collab.ids || []).filter(function (id) {
+        return (lead.ids || []).indexOf(id) >= 0;
+      });
+      if (overlapIds.length) {
+        return {
+          error: "请删除协同与牵头重叠责任人",
+          overlap: true,
+          name: name
+        };
+      }
       var creatorName = cellStr(rowGet(row, ["创建人"]));
       var creator = creatorName ? PMLOG.userByName(creatorName) : null;
       var warnings = [];
@@ -846,10 +857,15 @@
       var payloads = [];
       var skipped = [];
       var warnAll = [];
+      var overlapMsgs = [];
       rows.forEach(function (row, idx) {
         var built = buildImportPayload(row, me);
         if (built.error) {
-          skipped.push("第 " + (idx + 2) + " 行：" + built.error);
+          if (built.overlap) {
+            overlapMsgs.push("“" + (built.name || "未命名") + "项目”：“请删除协同与牵头重叠责任人”");
+          } else {
+            skipped.push("第 " + (idx + 2) + " 行：" + built.error);
+          }
           return;
         }
         payloads.push(built.payload);
@@ -857,6 +873,10 @@
           warnAll.push("第 " + (idx + 2) + " 行：" + built.warnings.join("；"));
         }
       });
+      // 任一项目牵头/协同重叠 → 整批禁止导入
+      if (overlapMsgs.length) {
+        throw new Error("[" + overlapMsgs.join("，") + "]");
+      }
       if (!payloads.length) {
         throw new Error("没有可导入的有效行（必填：项目类别、项目名称、牵头责任人、功能描述、需求提出部门）");
       }
@@ -923,7 +943,7 @@
         "2. 无需「序号」列；导出时系统会自动生成全量序号。",
         "3. 必填项（表头带*）：项目类别、项目名称、牵头责任人、功能描述、需求提出部门。",
         "4. 创建人、牵头责任人：下拉单选（姓名取自人员名单）。",
-        "5. 协同责任人：可下拉选一人；多人请用中文顿号「、」分隔，姓名须与人员名单一致。",
+        "5. 协同责任人：可下拉选一人；多人请用中文顿号「、」分隔，姓名须与人员名单一致；不得与牵头责任人重复，否则整批无法导入。",
         "6. 需求提出部门：可下拉选一个；多部门请用中文顿号「、」分隔，名称须与部门名单一致。",
         "7. 项目类别 / 是否有年度合同 / 系统性质：请下拉选择。",
         "8. 日期建议 YYYY-MM-DD。"
