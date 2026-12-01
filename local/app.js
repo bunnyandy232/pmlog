@@ -327,6 +327,10 @@
         var hit = opts.find(function (o) { return o.value === value; });
         return hit ? hit.label : value;
       }
+      /** 标签展示用短名：去掉「 · 条线」后缀，避免单行挤满 */
+      function shortLabelOf(value) {
+        return String(labelOf(value) || "").split(" · ")[0] || String(value);
+      }
       function syncOptions() {
         optionButtons.forEach(function (btn) {
           var on = selected.indexOf(btn.getAttribute("data-value")) >= 0;
@@ -347,17 +351,33 @@
       function syncLabel() {
         clearBtn.disabled = !selected.length;
         if (allBtn) allBtn.disabled = !opts.length;
+        valueEl.innerHTML = "";
         if (!selected.length) {
           valueEl.textContent = placeholder;
           valueEl.classList.add("is-placeholder");
+          valueEl.classList.remove("is-tags");
           trigger.removeAttribute("title");
           valueEl.removeAttribute("title");
         } else {
           var full = selected.map(labelOf).join("、");
-          valueEl.textContent = full;
           valueEl.classList.remove("is-placeholder");
-          trigger.setAttribute("title", full);
+          valueEl.classList.add("is-tags");
+          trigger.setAttribute("title", full + "（共" + selected.length + "项）");
           valueEl.setAttribute("title", full);
+          selected.forEach(function (v) {
+            var tag = document.createElement("span");
+            tag.className = "ms-select-tag";
+            tag.textContent = shortLabelOf(v);
+            tag.title = labelOf(v);
+            valueEl.appendChild(tag);
+          });
+          var count = document.createElement("span");
+          count.className = "ms-select-count";
+          count.textContent = selected.length + "人";
+          // 部门等非人员也可用「项」；根据是否含 · 粗判
+          var looksPeople = opts.some(function (o) { return String(o.label || "").indexOf(" · ") >= 0; });
+          count.textContent = selected.length + (looksPeople ? "人" : "项");
+          valueEl.appendChild(count);
         }
         syncOptions();
       }

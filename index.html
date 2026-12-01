@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201e" />
+  <link rel="stylesheet" href="app.css?v=20261201f" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -345,7 +345,7 @@
     </div>
 
     <div class="modal-mask hidden" id="modal-new">
-      <div class="modal modal-dense">
+      <div class="modal modal-dense modal-new-project">
         <div class="modal-head">
           <h3>新建项目</h3>
           <button type="button" class="btn btn-ghost btn-sm" id="modal-close">关闭</button>
@@ -359,11 +359,11 @@
             <input id="n-system-short" placeholder="选择已有系统自动带出；新建时必填" />
           </div>
           <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
-          <div class="form-row">
+          <div class="form-row full">
             <label>牵头责任人 *</label>
             <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
           </div>
-          <div class="form-row">
+          <div class="form-row full">
             <label>协同责任人</label>
             <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
           </div>
@@ -389,13 +389,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201e" defer></script>
-  <script src="supabase-client.js?v=20261201e" defer></script>
-  <script src="data.js?v=20261201e" defer></script>
-  <script src="admin-users.js?v=20261201e" defer></script>
-  <script src="admin-api.js?v=20261201e" defer></script>
-  <script src="auth.js?v=20261201e" defer></script>
-  <script src="store.js?v=20261201e" defer></script>
-  <script src="app.js?v=20261201e" defer></script>
+  <script src="config.js?v=20261201f" defer></script>
+  <script src="supabase-client.js?v=20261201f" defer></script>
+  <script src="data.js?v=20261201f" defer></script>
+  <script src="admin-users.js?v=20261201f" defer></script>
+  <script src="admin-api.js?v=20261201f" defer></script>
+  <script src="auth.js?v=20261201f" defer></script>
+  <script src="store.js?v=20261201f" defer></script>
+  <script src="app.js?v=20261201f" defer></script>
 </body>
 </html>

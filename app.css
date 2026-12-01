@@ -473,7 +473,7 @@ a.brand-inline:visited span {
 /* 简洁多选下拉（需求提出部门）——整行点选 + 旁侧清空 */
 .ms-select-row {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 6px;
   width: 100%;
   min-width: 0;
@@ -487,7 +487,10 @@ a.brand-inline:visited span {
 .ms-select-clear,
 .ms-select-all {
   flex: 0 0 auto;
-  min-width: 44px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-width: 48px;
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--line);
@@ -512,11 +515,11 @@ a.brand-inline:visited span {
 .ms-select-trigger {
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
   min-height: 30px;
-  height: 30px;
+  height: auto;
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -542,6 +545,42 @@ a.brand-inline:visited span {
   text-overflow: ellipsis;
 }
 .ms-select-value.is-placeholder { color: var(--muted); }
+.ms-select-value.is-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  max-height: 88px;
+  overflow-y: auto;
+  padding: 1px 0;
+}
+.ms-select-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--tag-ink, var(--ink));
+  border: 1px solid transparent;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.ms-select-count {
+  flex: 0 0 auto;
+  margin-left: 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+  font-weight: 650;
+}
 .ms-select-caret {
   flex: 0 0 auto;
   color: var(--muted);
@@ -655,6 +694,25 @@ a.brand-inline:visited span {
   padding: 14px 16px 16px; box-shadow: var(--modal-shadow); color: var(--ink);
 }
 .modal-dense { width: min(760px, 100%); }
+.modal-new-project {
+  width: min(1120px, 96vw);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+.modal-new-project #new-form {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.modal-new-project #new-form .form-row.full { grid-column: 1 / -1; }
+.modal-new-project #new-form .ms-select-panel {
+  max-height: 320px;
+}
+.modal-new-project #new-form .ms-select-list {
+  max-height: 260px;
+}
+.modal-new-project #n-collabs .ms-select-value.is-tags {
+  max-height: 110px;
+}
 .modal-dense .chip-picker { /* 弹窗内责任人完整展开，不出现内部滚动 */ }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .modal-head h3 { font-size: 15px; }
@@ -712,14 +770,21 @@ body.is-employee .req-emp { display: inline; }
   line-height: 18px;
   margin: 0;
 }
-.pf-grid-basic .basic-meta-row .form-row > input,
-.pf-grid-basic .basic-meta-row .ms-select-trigger {
+.pf-grid-basic .basic-meta-row .form-row > input {
   height: 30px;
   min-height: 30px;
   box-sizing: border-box;
 }
+.pf-grid-basic .basic-meta-row .ms-select-trigger {
+  min-height: 30px;
+  height: auto;
+  box-sizing: border-box;
+}
 .pf-grid-basic .basic-meta-row .ms-select-row {
-  align-items: center;
+  align-items: flex-start;
+}
+.pf-grid-basic .basic-meta-row .ms-select-value.is-tags {
+  max-height: 72px;
 }
 .info-grid-basic .info-item.muted-field .v,
 .info-grid-basic .info-item.muted-field .k { color: var(--muted-field); }
