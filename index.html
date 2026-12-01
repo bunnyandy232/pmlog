@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201g" />
+  <link rel="stylesheet" href="app.css?v=20261201h" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -213,7 +213,14 @@
               <button type="button" class="btn btn-primary btn-emphasis" id="btn-import-project" title="支持导入 xlsx">导入项目</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-download-import-template" title="下载导入模板">下载导入模板</button>
               <input type="file" id="import-project-file" class="sr-only" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-detail">导出项目明细</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-detail" title="导出与导入模板一致的全量字段">全量明细</button>
+              <label class="export-week-range" title="按子任务计划完成时间筛选">
+                <span>计划完成</span>
+                <input type="date" id="export-week-start" />
+                <span class="range-sep">—</span>
+                <input type="date" id="export-week-end" />
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-week" title="按计划完成时间导出周报">导出周报</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -392,13 +399,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201g" defer></script>
-  <script src="supabase-client.js?v=20261201g" defer></script>
-  <script src="data.js?v=20261201g" defer></script>
-  <script src="admin-users.js?v=20261201g" defer></script>
-  <script src="admin-api.js?v=20261201g" defer></script>
-  <script src="auth.js?v=20261201g" defer></script>
-  <script src="store.js?v=20261201g" defer></script>
-  <script src="app.js?v=20261201g" defer></script>
+  <script src="config.js?v=20261201h" defer></script>
+  <script src="supabase-client.js?v=20261201h" defer></script>
+  <script src="data.js?v=20261201h" defer></script>
+  <script src="admin-users.js?v=20261201h" defer></script>
+  <script src="admin-api.js?v=20261201h" defer></script>
+  <script src="auth.js?v=20261201h" defer></script>
+  <script src="store.js?v=20261201h" defer></script>
+  <script src="app.js?v=20261201h" defer></script>
 </body>
 </html>

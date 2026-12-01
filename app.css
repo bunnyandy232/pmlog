@@ -731,6 +731,34 @@ a.brand-inline:visited span {
   font-size: 12.5px;
   line-height: 1.4;
 }
+.list-actions-main .export-week-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.list-actions-main .export-week-range input[type="date"] {
+  width: 126px;
+  min-width: 0;
+  height: 26px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.list-actions-main .export-week-range .range-sep {
+  color: var(--muted);
+}
 .modal-dense .chip-picker { /* 弹窗内责任人完整展开，不出现内部滚动 */ }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .modal-head h3 { font-size: 15px; }

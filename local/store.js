@@ -686,12 +686,25 @@ window.PMLOG = window.PMLOG || {};
       return project;
     },
 
-    /** 批量导入：只在末尾 save 一次，减少云同步次数 */
+    /** 批量导入：只在末尾 save 一次；可带 initialTask 写入首条子任务 */
     importProjects: function (payloads, actor) {
       var self = this;
       var created = [];
-      (payloads || []).forEach(function (payload) {
-        created.push(self.createProject(payload, actor, { skipSave: true }));
+      (payloads || []).forEach(function (raw) {
+        var payload = Object.assign({}, raw || {});
+        var initialTask = payload.initialTask || null;
+        delete payload.initialTask;
+        var p = self.createProject(payload, actor, { skipSave: true });
+        if (initialTask && (initialTask.matter || initialTask.progressDesc)) {
+          try {
+            self.addSubtaskAndArchive(p.id, Object.assign({
+              createdBy: payload.createdBy || (actor && actor.id) || null
+            }, initialTask), { skipSave: true });
+          } catch (err) {
+            /* 子任务校验失败时仍保留项目 */
+          }
+        }
+        created.push(p);
       });
       if (created.length) this.save();
       return created;
@@ -716,7 +729,8 @@ window.PMLOG = window.PMLOG || {};
     /**
      * 子任务录入并归档：事项/功能、完成/计划描述必填。
      */
-    addSubtaskAndArchive: function (projectId, task) {
+    addSubtaskAndArchive: function (projectId, task, opts) {
+      opts = opts || {};
       var p = this.byId(projectId);
       if (!p) throw new Error("项目不存在");
       var matter = String((task && task.matter) || "").trim();
@@ -738,7 +752,7 @@ window.PMLOG = window.PMLOG || {};
       p.tasks = p.tasks || [];
       p.tasks.push(row);
       touchProject(p);
-      this.save();
+      if (!opts.skipSave) this.save();
       return row;
     },
 
