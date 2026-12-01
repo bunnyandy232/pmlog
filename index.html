@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201f" />
+  <link rel="stylesheet" href="app.css?v=20261201g" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -302,9 +302,6 @@
           <div class="section-head compact">
             <h2>项目子任务信息</h2>
             <div class="form-actions subtask-actions">
-              <label class="inline-date" for="st-start-date">启动日期 *
-                <input type="date" id="st-start-date" />
-              </label>
               <button type="button" class="btn btn-primary btn-sm" id="btn-add-subtask">添加</button>
             </div>
           </div>
@@ -313,6 +310,7 @@
               <div class="form-row st-matter"><label for="st-matter">事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
               <div class="form-row st-deliverable"><label for="st-deliverable">交付物</label><input id="st-deliverable" placeholder="可选" /></div>
               <div class="form-row st-plan-end"><label for="st-plan-end">计划完成时间</label><input type="date" id="st-plan-end" /></div>
+              <div class="form-row st-actual-end"><label for="st-actual-end">实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
             <div class="form-row full"><label for="st-desc">完成/计划描述 *</label>
               <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写完成情况或工作计划（必填）"></textarea>
@@ -330,10 +328,10 @@
                   <th>项目名称</th>
                   <th>事项/功能</th>
                   <th>完成/计划描述</th>
-                  <th>计划完成时间</th>
                   <th>交付物</th>
-                  <th>启动日期</th>
-                  <th>创建时间</th>
+                  <th>计划完成时间</th>
+                  <th>实际完成时间</th>
+                  <th>任务创建时间</th>
                   <th>创建人</th>
                 </tr>
               </thead>
@@ -351,13 +349,19 @@
           <button type="button" class="btn btn-ghost btn-sm" id="modal-close">关闭</button>
         </div>
         <form id="new-form" class="pf-grid dense">
-          <div class="form-row"><label for="n-category">项目类别 *</label><select id="n-category" required></select></div>
+          <div class="form-row full new-system-bar">
+            <div class="new-system-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-new-system">新建系统</button>
+              <span class="new-system-hint">新建项目前，须先行添加新建系统</span>
+            </div>
+          </div>
           <div class="form-row"><label for="n-system-name">系统名称 *</label>
             <input id="n-system-name" list="system-name-list" autocomplete="off" required placeholder="输入搜索或选择；可新建" />
           </div>
           <div class="form-row"><label for="n-system-short">系统简称 *</label>
             <input id="n-system-short" placeholder="选择已有系统自动带出；新建时必填" />
           </div>
+          <div class="form-row"><label for="n-category">项目类别 *</label><select id="n-category" required></select></div>
           <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
           <div class="form-row full">
             <label>牵头责任人 *</label>
@@ -374,8 +378,7 @@
           <div class="form-row"><label for="n-vendor">系统供应商</label><input id="n-vendor" /></div>
           <div class="form-row"><label for="n-ops-owner">运维人员主岗</label><input id="n-ops-owner" /></div>
           <div class="form-actions full">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-new-system">新建系统名称</button>
-            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+            <button type="submit" class="btn btn-primary btn-sm">保存项目</button>
             <button type="button" class="btn btn-ghost btn-sm" id="modal-cancel">取消</button>
           </div>
         </form>
@@ -389,13 +392,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201f" defer></script>
-  <script src="supabase-client.js?v=20261201f" defer></script>
-  <script src="data.js?v=20261201f" defer></script>
-  <script src="admin-users.js?v=20261201f" defer></script>
-  <script src="admin-api.js?v=20261201f" defer></script>
-  <script src="auth.js?v=20261201f" defer></script>
-  <script src="store.js?v=20261201f" defer></script>
-  <script src="app.js?v=20261201f" defer></script>
+  <script src="config.js?v=20261201g" defer></script>
+  <script src="supabase-client.js?v=20261201g" defer></script>
+  <script src="data.js?v=20261201g" defer></script>
+  <script src="admin-users.js?v=20261201g" defer></script>
+  <script src="admin-api.js?v=20261201g" defer></script>
+  <script src="auth.js?v=20261201g" defer></script>
+  <script src="store.js?v=20261201g" defer></script>
+  <script src="app.js?v=20261201g" defer></script>
 </body>
 </html>

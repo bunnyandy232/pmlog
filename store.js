@@ -32,6 +32,7 @@ window.PMLOG = window.PMLOG || {};
     (p.tasks || []).forEach(function (t) {
       if (!t || typeof t !== "object") return;
       if (t.planEnd == null) t.planEnd = "";
+      if (t.actualEnd == null) t.actualEnd = "";
       if (t.startDate == null) t.startDate = t.createdAt || "";
       if (t.progressDesc == null) t.progressDesc = "";
       if (t.deliverable == null) t.deliverable = "";
@@ -713,25 +714,25 @@ window.PMLOG = window.PMLOG || {};
     },
 
     /**
-     * 子任务录入并归档：事项/功能、完成/计划描述、启动日期必填。
+     * 子任务录入并归档：事项/功能、完成/计划描述必填。
      */
     addSubtaskAndArchive: function (projectId, task) {
       var p = this.byId(projectId);
       if (!p) throw new Error("项目不存在");
       var matter = String((task && task.matter) || "").trim();
       var desc = String((task && task.progressDesc) || "").trim();
-      var startDate = String((task && task.startDate) || "").trim();
       if (!matter) throw new Error("请填写事项/功能");
       if (!desc) throw new Error("请填写完成/计划描述");
-      if (!startDate) throw new Error("请填写启动日期");
+      var createdAt = (task && task.createdAt) || today();
       var row = {
         id: uid("t"),
         matter: matter,
         progressDesc: desc,
         deliverable: (task && task.deliverable) || "",
         planEnd: (task && task.planEnd) || "",
-        startDate: startDate,
-        createdAt: (task && task.createdAt) || today(),
+        actualEnd: (task && task.actualEnd) || "",
+        startDate: (task && task.startDate) || createdAt,
+        createdAt: createdAt,
         createdBy: (task && task.createdBy) || null
       };
       p.tasks = p.tasks || [];

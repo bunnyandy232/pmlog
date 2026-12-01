@@ -131,10 +131,7 @@
     }
     function tasksNewestFirst(tasks) {
       return (tasks || []).slice().sort(function (a, b) {
-        // 归档/摘要默认按启动日期倒序（最新在上）；无启动日期时回退创建时间
-        var da = String(a.startDate || a.createdAt || "");
-        var db = String(b.startDate || b.createdAt || "");
-        if (da !== db) return db.localeCompare(da);
+        // 归档默认按任务创建时间倒序（最新在上）
         var ca = String(a.createdAt || "");
         var cb = String(b.createdAt || "");
         if (ca !== cb) return cb.localeCompare(ca);
@@ -1422,11 +1419,8 @@
       document.getElementById("st-desc").value = "";
       document.getElementById("st-plan-end").value = "";
       document.getElementById("st-deliverable").value = "";
-      var sd = document.getElementById("st-start-date");
-      if (sd) {
-        var d = new Date();
-        sd.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      }
+      var ae = document.getElementById("st-actual-end");
+      if (ae) ae.value = "";
     }
 
     function renderSubtaskArchive(p) {
@@ -1443,9 +1437,9 @@
           "<td>" + dash(p.name) + "</td>" +
           "<td>" + dash(t.matter) + "</td>" +
           "<td class=\"task-desc-cell\">" + (t.progressDesc ? "<div class=\"task-desc-view\">" + escapeHtml(t.progressDesc) + "</div>" : "—") + "</td>" +
-          "<td>" + dash(t.planEnd) + "</td>" +
           "<td>" + dash(t.deliverable) + "</td>" +
-          "<td>" + dash(t.startDate) + "</td>" +
+          "<td>" + dash(t.planEnd) + "</td>" +
+          "<td>" + dash(t.actualEnd) + "</td>" +
           "<td>" + dash(t.createdAt) + "</td>" +
           "<td>" + dash(t.createdBy ? userName(t.createdBy) : "") + "</td>" +
           "</tr>";
@@ -1516,15 +1510,11 @@
           matter: document.getElementById("st-matter").value,
           progressDesc: document.getElementById("st-desc").value,
           planEnd: document.getElementById("st-plan-end").value,
+          actualEnd: (document.getElementById("st-actual-end") || {}).value || "",
           deliverable: document.getElementById("st-deliverable").value,
-          startDate: document.getElementById("st-start-date").value,
           createdBy: me.id
         });
         clearSubtaskForm();
-        document.getElementById("st-matter").value = "";
-        document.getElementById("st-desc").value = "";
-        document.getElementById("st-plan-end").value = "";
-        document.getElementById("st-deliverable").value = "";
         fillDetail(PMLOG.Store.byId(currentDetailId));
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
       } catch (err) {

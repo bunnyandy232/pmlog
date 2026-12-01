@@ -713,6 +713,24 @@ a.brand-inline:visited span {
 .modal-new-project #n-collabs .ms-select-value.is-tags {
   max-height: 110px;
 }
+.modal-new-project .new-system-bar {
+  margin-bottom: 2px;
+}
+.modal-new-project .new-system-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+.modal-new-project .new-system-hint {
+  color: var(--amber, #b45309);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
 .modal-dense .chip-picker { /* 弹窗内责任人完整展开，不出现内部滚动 */ }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .modal-head h3 { font-size: 15px; }
@@ -1051,7 +1069,7 @@ body.is-login .back-top {
 }
 .subtask-form .subtask-fields-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) 132px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) 132px 132px;
   gap: 8px 12px;
   align-items: end;
   min-width: 0;
@@ -1060,7 +1078,8 @@ body.is-login .back-top {
   margin: 0;
   min-width: 0;
 }
-.subtask-form .st-plan-end input[type="date"] {
+.subtask-form .st-plan-end input[type="date"],
+.subtask-form .st-actual-end input[type="date"] {
   width: 100%;
   min-width: 0;
   max-width: 132px;
@@ -1077,11 +1096,17 @@ body.is-login .back-top {
   resize: vertical;
   line-height: 1.55;
 }
+@media (max-width: 900px) {
+  .subtask-form .subtask-fields-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 @media (max-width: 720px) {
   .subtask-form .subtask-fields-row {
     grid-template-columns: 1fr;
   }
-  .subtask-form .st-plan-end input[type="date"] {
+  .subtask-form .st-plan-end input[type="date"],
+  .subtask-form .st-actual-end input[type="date"] {
     max-width: none;
   }
 }
