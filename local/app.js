@@ -131,9 +131,13 @@
     }
     function tasksNewestFirst(tasks) {
       return (tasks || []).slice().sort(function (a, b) {
-        var da = String(a.createdAt || "");
-        var db = String(b.createdAt || "");
+        // 归档/摘要默认按启动日期倒序（最新在上）；无启动日期时回退创建时间
+        var da = String(a.startDate || a.createdAt || "");
+        var db = String(b.startDate || b.createdAt || "");
         if (da !== db) return db.localeCompare(da);
+        var ca = String(a.createdAt || "");
+        var cb = String(b.createdAt || "");
+        if (ca !== cb) return cb.localeCompare(ca);
         return String(b.id || "").localeCompare(String(a.id || ""));
       });
     }
