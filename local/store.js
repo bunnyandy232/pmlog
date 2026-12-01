@@ -3,11 +3,13 @@ window.PMLOG = window.PMLOG || {};
 
 (function (PMLOG) {
   var DATA_KEY = "pmlog_local_projects_v7";
+  var SYSTEMS_KEY = "pmlog_systems_v1";
 
   function normalizeProject(p) {
     if (!p || typeof p !== "object") return p;
     if (p.funcDesc == null) p.funcDesc = p.matter || "";
     if (p.reqDept == null) p.reqDept = "";
+    if (p.sysDept == null) p.sysDept = p.reqDept || "";
     if (p.reqContact == null) p.reqContact = "";
     if (p.totalInvest == null) p.totalInvest = "";
     if (p.annualOpsCost == null) p.annualOpsCost = "";
@@ -16,6 +18,9 @@ window.PMLOG = window.PMLOG || {};
     if (p.costEstimate == null) p.costEstimate = "";
     if (p.costShare == null) p.costShare = "";
     if (p.vendor == null) p.vendor = "";
+    if (p.systemName == null) p.systemName = "";
+    if (p.systemShort == null) p.systemShort = "";
+    if (p.opsOwner == null) p.opsOwner = "";
     // 导入/云端回传时可能缺数组字段；统一成数组，避免后续写入被竞态旧包覆盖时结构异常
     if (!Array.isArray(p.tasks)) p.tasks = [];
     if (!Array.isArray(p.progress)) p.progress = [];
@@ -24,7 +29,40 @@ window.PMLOG = window.PMLOG || {};
     if (!Array.isArray(p.collabIds)) p.collabIds = [];
     if (p.updatedAt == null || isNaN(Number(p.updatedAt))) p.updatedAt = 0;
     else p.updatedAt = Number(p.updatedAt);
+    (p.tasks || []).forEach(function (t) {
+      if (!t || typeof t !== "object") return;
+      if (t.planEnd == null) t.planEnd = "";
+      if (t.startDate == null) t.startDate = t.createdAt || "";
+      if (t.progressDesc == null) t.progressDesc = "";
+      if (t.deliverable == null) t.deliverable = "";
+      if (t.matter == null) t.matter = "";
+    });
     return p;
+  }
+
+  function loadSystemsRaw() {
+    try {
+      var raw = localStorage.getItem(SYSTEMS_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function persistSystems(list) {
+    localStorage.setItem(SYSTEMS_KEY, JSON.stringify(list || []));
+  }
+
+  function mergeSystems(seed, custom) {
+    var map = {};
+    (seed || []).concat(custom || []).forEach(function (s) {
+      if (!s || !s.name) return;
+      map[s.name] = { name: String(s.name), short: String(s.short || "") };
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name, "zh"); });
   }
 
   function touchProject(p) {
@@ -125,7 +163,8 @@ window.PMLOG = window.PMLOG || {};
         console.warn("spa-bundle pull", (data && data.error) || res.status);
         return null;
       }
-      if (Array.isArray(data.payload) && data.payload.length) return data.payload;
+      // 空数组 [] 也是合法云端状态（清库后）；仅非数组才视为无效
+      if (Array.isArray(data.payload)) return data.payload;
     } catch (e) {
       console.warn("spa-bundle pull failed", e);
     }
@@ -144,6 +183,8 @@ window.PMLOG = window.PMLOG || {};
   var pushWaiters = [];
   var pushDebounceTimer = null;
   var PUSH_DEBOUNCE_MS = 200;
+  /** 为 true 时跳过与云端合并，整包覆盖（清库用） */
+  var pushReplaceAll = false;
 
   function resolvePushWaiters() {
     var ws = pushWaiters;
@@ -167,11 +208,17 @@ window.PMLOG = window.PMLOG || {};
             if (!pushPending) pushPending = snapshot;
             break;
           }
-          // 先拉云端再按项目合并，避免整包旧快照把别处刚写入的任务/周报盖掉
-          var cloud = null;
-          try { cloud = await pullCloud(); } catch (e) { cloud = null; }
-          var merged = mergeProjectLists(cloud || [], snapshot || []);
-          var bodyPayload = JSON.parse(JSON.stringify(merged));
+          var bodyPayload;
+          if (pushReplaceAll) {
+            pushReplaceAll = false;
+            bodyPayload = JSON.parse(JSON.stringify(snapshot || []));
+          } else {
+            // 先拉云端再按项目合并，避免整包旧快照把别处刚写入的内容盖掉
+            var cloud = null;
+            try { cloud = await pullCloud(); } catch (e) { cloud = null; }
+            var merged = mergeProjectLists(cloud || [], snapshot || []);
+            bodyPayload = JSON.parse(JSON.stringify(merged));
+          }
           var res = await fetch("/api/spa-bundle", {
             method: "PUT",
             headers: {
@@ -472,31 +519,82 @@ window.PMLOG = window.PMLOG || {};
 
   PMLOG.Store = {
     projects: [],
+    systems: [],
 
     reload: async function () {
-      // 先刷本地；再与云端按项目合并（保留 updatedAt 更新、任务/周报更完整的一侧）
+      // 先刷本地；再与云端按项目合并（保留 updatedAt 更新、内容更完整的一侧）
       var localBefore = (this.projects && this.projects.length)
         ? this.projects
         : (loadRaw() || []);
       await flushPushCloud();
       var cloud = await pullCloud();
-      if (cloud && cloud.length) {
-        this.projects = mergeProjectLists(cloud, localBefore).map(normalizeProject);
-        persist(this.projects);
-        // 若本地有更新内容，合并后再推一次，把获胜结果落到云端
-        await pushCloud(this.projects);
-        await flushPushCloud();
+      if (cloud !== null) {
+        // 云端明确为空数组：以空为准，不再 seed 演示数据
+        if (!cloud.length) {
+          this.projects = [];
+          persist(this.projects);
+        } else {
+          this.projects = mergeProjectLists(cloud, localBefore).map(normalizeProject);
+          persist(this.projects);
+          await pushCloud(this.projects);
+          await flushPushCloud();
+        }
       } else if (localBefore && localBefore.length) {
         this.projects = localBefore.map(normalizeProject);
         persist(this.projects);
         await pushCloud(this.projects);
         await flushPushCloud();
       } else {
-        this.projects = seedIfEmpty();
-        await pushCloud(this.projects);
-        await flushPushCloud();
+        // 无云端且无本地：保持空列表（不再写入演示种子）
+        this.projects = [];
+        persist(this.projects);
       }
+      this.systems = mergeSystems(PMLOG.SYSTEMS_SEED || [], loadSystemsRaw() || []);
       return this;
+    },
+
+    /** 清空全部项目（本地 + 云端），用于清测试数据 */
+    clearAllProjects: async function () {
+      this.projects = [];
+      persist(this.projects);
+      await flushPushCloud();
+      pushReplaceAll = true;
+      await enqueuePushCloud([]);
+      await flushPushCloud();
+      return this;
+    },
+
+    listSystems: function () {
+      if (!this.systems || !this.systems.length) {
+        this.systems = mergeSystems(PMLOG.SYSTEMS_SEED || [], loadSystemsRaw() || []);
+      }
+      return this.systems;
+    },
+
+    findSystem: function (name) {
+      var n = String(name || "").trim();
+      if (!n) return null;
+      return (this.listSystems() || []).find(function (s) { return s.name === n; }) || null;
+    },
+
+    /** 新建系统名称（同时维护简称）；重名则更新简称 */
+    upsertSystem: function (name, shortName) {
+      var n = String(name || "").trim();
+      var s = String(shortName || "").trim();
+      if (!n) throw new Error("请填写系统名称");
+      if (!s) throw new Error("请填写系统简称");
+      var list = this.listSystems().slice();
+      var hit = list.find(function (x) { return x.name === n; });
+      if (hit) hit.short = s;
+      else list.push({ name: n, short: s });
+      list.sort(function (a, b) { return a.name.localeCompare(b.name, "zh"); });
+      this.systems = list;
+      persistSystems(list.filter(function (item) {
+        return !(PMLOG.SYSTEMS_SEED || []).some(function (seed) {
+          return seed.name === item.name && seed.short === item.short;
+        });
+      }));
+      return { name: n, short: s };
     },
 
     /** 供页面在刷新/跳转前主动刷盘 */
@@ -546,11 +644,14 @@ window.PMLOG = window.PMLOG || {};
       });
 
       var createdBy = payload.createdBy || (actor && actor.id) || "";
+      var sysDept = payload.sysDept != null ? payload.sysDept : (payload.reqDept || "");
       var project = normalizeProject({
         id: uid("p"),
         seq: this.nextSeq(),
         category: payload.category || "",
         name: payload.name || "",
+        systemName: payload.systemName || "",
+        systemShort: payload.systemShort || "",
         matter: payload.matter || "",
         funcDesc: payload.funcDesc || payload.matter || "",
         progressDesc: payload.progressDesc || "",
@@ -563,11 +664,13 @@ window.PMLOG = window.PMLOG || {};
         leadIds: (payload.leadIds || []).slice(),
         collabIds: (payload.collabIds || []).slice(),
         vendor: payload.vendor || "",
+        opsOwner: payload.opsOwner || "",
         costEstimate: payload.costEstimate != null ? String(payload.costEstimate) : "",
         costShare: payload.costShare != null ? String(payload.costShare) : "",
         totalInvest: payload.totalInvest != null ? String(payload.totalInvest) : "",
         annualOpsCost: payload.annualOpsCost != null ? String(payload.annualOpsCost) : "",
-        reqDept: payload.reqDept || "",
+        reqDept: sysDept,
+        sysDept: sysDept,
         reqContact: payload.reqContact || "",
         hasAnnualContract: payload.hasAnnualContract || "",
         systemNature: payload.systemNature || "",
@@ -606,15 +709,30 @@ window.PMLOG = window.PMLOG || {};
     },
 
     addTask: function (projectId, task) {
+      return this.addSubtaskAndArchive(projectId, task);
+    },
+
+    /**
+     * 子任务录入并归档：事项/功能、完成/计划描述、启动日期必填。
+     */
+    addSubtaskAndArchive: function (projectId, task) {
       var p = this.byId(projectId);
       if (!p) throw new Error("项目不存在");
+      var matter = String((task && task.matter) || "").trim();
+      var desc = String((task && task.progressDesc) || "").trim();
+      var startDate = String((task && task.startDate) || "").trim();
+      if (!matter) throw new Error("请填写事项/功能");
+      if (!desc) throw new Error("请填写完成/计划描述");
+      if (!startDate) throw new Error("请填写启动日期");
       var row = {
         id: uid("t"),
-        matter: task.matter || "",
-        progressDesc: task.progressDesc || "",
-        deliverable: task.deliverable || "",
-        createdAt: task.createdAt || today(),
-        createdBy: task.createdBy || null
+        matter: matter,
+        progressDesc: desc,
+        deliverable: (task && task.deliverable) || "",
+        planEnd: (task && task.planEnd) || "",
+        startDate: startDate,
+        createdAt: (task && task.createdAt) || today(),
+        createdBy: (task && task.createdBy) || null
       };
       p.tasks = p.tasks || [];
       p.tasks.push(row);

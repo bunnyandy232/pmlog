@@ -872,3 +872,46 @@ body.is-login .back-top {
 [data-theme="dark"] .back-top {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow);
 }
+
+/* 子任务录入 + 全选按钮 */
+.btn-xs {
+  padding: 1px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.subtask-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.subtask-actions .inline-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+.subtask-actions .inline-date input[type="date"] {
+  min-width: 140px;
+}
+.subtask-form .subtask-desc {
+  min-height: 160px;
+  resize: vertical;
+  line-height: 1.55;
+}
+#subtask-archive-table .task-desc-cell {
+  max-width: 360px;
+  vertical-align: top;
+}
+#subtask-archive-table .task-desc-view {
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font-size: 12.5px;
+  color: var(--task-desc, var(--ink));
+  max-height: 8.5em;
+  overflow: auto;
+}
