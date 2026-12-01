@@ -198,66 +198,65 @@
       return { map: map, lines: lines };
     }
 
-    /** 芯片式责任人选择（按条线；牵头/协同互斥） */
-    function renderChipPicker(el, selected, disabled) {
-      selected = (selected || []).slice();
-      var role = el.getAttribute("data-picker") || "";
-      var scope = el.closest("form") || document;
-      var other = role === "leads" ? scope.querySelector('[data-picker="collabs"]')
-        : role === "collabs" ? scope.querySelector('[data-picker="leads"]') : null;
-      var grouped = usersByLine();
-      el.innerHTML = "";
-      grouped.lines.forEach(function (line) {
-        var wrap = document.createElement("div");
-        wrap.className = "chip-line";
-        wrap.innerHTML = "<div class=\"chip-line-title\">" + escapeHtml(line) + "</div>";
-        var list = document.createElement("div");
-        list.className = "chip-line-list";
-        grouped.map[line].forEach(function (u) {
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "person-chip" + (selected.indexOf(u.id) >= 0 ? " active" : "");
-          btn.setAttribute("data-uid", u.id);
-          btn.textContent = u.name;
-          if (disabled) btn.disabled = true;
-          else {
-            btn.addEventListener("click", function () {
-              btn.classList.toggle("active");
-              if (btn.classList.contains("active") && other) {
-                var peer = other.querySelector('.person-chip[data-uid="' + u.id + '"]');
-                if (peer) peer.classList.remove("active");
-              }
-            });
-          }
-          list.appendChild(btn);
-        });
-        wrap.appendChild(list);
-        el.appendChild(wrap);
-      });
+    /** 规范化多选选项：string 或 { value, label, keywords? } */
+    function normalizeMsOptions(options) {
+      return (options || []).map(function (o) {
+        if (o && typeof o === "object") {
+          var value = String(o.value != null ? o.value : "");
+          var label = String(o.label != null ? o.label : value);
+          var keywords = String(o.keywords != null ? o.keywords : (label + " " + value));
+          return { value: value, label: label, keywords: keywords };
+        }
+        var s = String(o == null ? "" : o);
+        return { value: s, label: s, keywords: s };
+      }).filter(function (o) { return o.value; });
     }
-    function readChipPicker(el) {
-      return Array.prototype.slice.call(el.querySelectorAll(".person-chip.active")).map(function (b) {
-        return b.getAttribute("data-uid");
-      });
-    }
-
-    /** 简洁多选下拉：整行点选切换；旁侧清空；存值为顿号拼接 */
     function splitDeptValues(text) {
       return String(text || "")
         .split(/[、,，;；]+/)
         .map(function (x) { return x.trim(); })
         .filter(Boolean);
     }
-    function renderMultiSelect(el, options, selectedText) {
-      if (!el) return;
-      var opts = (options || []).slice();
-      var selected = splitDeptValues(selectedText);
-      selected.forEach(function (name) {
-        if (opts.indexOf(name) < 0) opts.push(name);
-      });
-      var placeholder = el.getAttribute("data-placeholder") || "请选择";
+    function fuzzyMatch(text, query) {
+      var q = String(query || "").trim().toLowerCase();
+      if (!q) return true;
+      var raw = String(text || "").toLowerCase();
+      if (raw.indexOf(q) >= 0) return true;
+      // 连续字符模糊：按字符顺序命中即可（如「李志」匹配「李志远」）
+      var i = 0;
+      for (var c = 0; c < raw.length && i < q.length; c++) {
+        if (raw.charAt(c) === q.charAt(i)) i += 1;
+      }
+      return i >= q.length;
+    }
 
-      // 外层：下拉 + 清空
+    /**
+     * 可搜索多选/单选下拉（部门、责任人共用）。
+     * cfg: { multiple, searchable, clearTitle, onChange, getPeerValues, selectAll }
+     * 存值：_msGetValue() 返回顿号拼接的 value；_msGetIds() 同 _msGetValues()
+     */
+    function renderMultiSelect(el, options, selectedText, cfg) {
+      if (!el) return;
+      cfg = cfg || {};
+      var multiple = cfg.multiple !== false;
+      var searchable = cfg.searchable !== false;
+      var opts = normalizeMsOptions(options);
+      var selected = [];
+      var initial = Array.isArray(selectedText)
+        ? selectedText.map(String)
+        : splitDeptValues(selectedText);
+      initial.forEach(function (v) {
+        if (opts.some(function (o) { return o.value === v; })) {
+          if (selected.indexOf(v) < 0) selected.push(v);
+        } else if (v) {
+          opts.push({ value: v, label: v, keywords: v });
+          selected.push(v);
+        }
+      });
+      if (!multiple && selected.length > 1) selected = selected.slice(0, 1);
+      var placeholder = el.getAttribute("data-placeholder") || "请选择";
+      var wantSelectAll = cfg.selectAll === true || el.getAttribute("data-select-all") === "1";
+
       var row = el.parentElement;
       if (!row || !row.classList.contains("ms-select-row")) {
         row = document.createElement("div");
@@ -265,14 +264,23 @@
         el.parentNode.insertBefore(row, el);
         row.appendChild(el);
       }
-      var clearBtn = row.querySelector(".ms-select-clear");
-      if (!clearBtn) {
-        clearBtn = document.createElement("button");
-        clearBtn.type = "button";
-        clearBtn.className = "ms-select-clear";
-        clearBtn.textContent = "清空";
-        clearBtn.title = "清空已选部门";
-        row.appendChild(clearBtn);
+      Array.prototype.slice.call(row.querySelectorAll(".ms-select-clear, .ms-select-all")).forEach(function (btn) {
+        btn.remove();
+      });
+      var clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "ms-select-clear";
+      clearBtn.textContent = "清空";
+      clearBtn.title = cfg.clearTitle || "清空已选";
+      row.appendChild(clearBtn);
+      var allBtn = null;
+      if (wantSelectAll && multiple) {
+        allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "ms-select-all";
+        allBtn.textContent = "全选";
+        allBtn.title = "全选（不含牵头已选）";
+        row.appendChild(allBtn);
       }
 
       el.classList.add("ms-select");
@@ -292,8 +300,33 @@
 
       var panel = document.createElement("div");
       panel.className = "ms-select-panel";
+      var searchWrap = null;
+      var searchInput = null;
+      if (searchable) {
+        searchWrap = document.createElement("div");
+        searchWrap.className = "ms-select-search";
+        searchInput = document.createElement("input");
+        searchInput.type = "search";
+        searchInput.className = "ms-select-search-input";
+        searchInput.placeholder = "输入关键字筛选…";
+        searchInput.autocomplete = "off";
+        searchWrap.appendChild(searchInput);
+        panel.appendChild(searchWrap);
+      }
+      var listEl = document.createElement("div");
+      listEl.className = "ms-select-list";
+      panel.appendChild(listEl);
       var optionButtons = [];
+      var emptyEl = document.createElement("div");
+      emptyEl.className = "ms-select-empty";
+      emptyEl.textContent = "无匹配项";
+      emptyEl.hidden = true;
+      panel.appendChild(emptyEl);
 
+      function labelOf(value) {
+        var hit = opts.find(function (o) { return o.value === value; });
+        return hit ? hit.label : value;
+      }
       function syncOptions() {
         optionButtons.forEach(function (btn) {
           var on = selected.indexOf(btn.getAttribute("data-value")) >= 0;
@@ -301,15 +334,26 @@
           btn.setAttribute("aria-pressed", on ? "true" : "false");
         });
       }
+      function applyFilter(query) {
+        var shown = 0;
+        optionButtons.forEach(function (btn) {
+          var kw = btn.getAttribute("data-keywords") || btn.getAttribute("data-value") || "";
+          var ok = fuzzyMatch(kw, query);
+          btn.hidden = !ok;
+          if (ok) shown += 1;
+        });
+        emptyEl.hidden = shown > 0;
+      }
       function syncLabel() {
         clearBtn.disabled = !selected.length;
+        if (allBtn) allBtn.disabled = !opts.length;
         if (!selected.length) {
           valueEl.textContent = placeholder;
           valueEl.classList.add("is-placeholder");
           trigger.removeAttribute("title");
           valueEl.removeAttribute("title");
         } else {
-          var full = selected.join("、");
+          var full = selected.map(labelOf).join("、");
           valueEl.textContent = full;
           valueEl.classList.remove("is-placeholder");
           trigger.setAttribute("title", full);
@@ -317,29 +361,47 @@
         }
         syncOptions();
       }
-      function setSelected(next) {
-        selected = opts.filter(function (o) { return next.indexOf(o) >= 0; });
+      function setSelected(next, silent) {
+        var uniq = [];
+        (next || []).forEach(function (v) {
+          v = String(v);
+          if (!v) return;
+          if (uniq.indexOf(v) >= 0) return;
+          if (!opts.some(function (o) { return o.value === v; })) {
+            opts.push({ value: v, label: v, keywords: v });
+          }
+          uniq.push(v);
+        });
+        if (!multiple) uniq = uniq.slice(0, 1);
+        selected = uniq;
         syncLabel();
+        if (!silent && typeof cfg.onChange === "function") cfg.onChange(selected.slice());
       }
 
-      opts.forEach(function (name) {
+      opts.forEach(function (opt) {
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "ms-select-option";
-        btn.setAttribute("data-value", name);
+        btn.setAttribute("data-value", opt.value);
+        btn.setAttribute("data-keywords", opt.keywords || opt.label);
         btn.innerHTML = "<span class=\"ms-select-mark\">✓</span><span class=\"ms-select-option-text\"></span>";
-        btn.querySelector(".ms-select-option-text").textContent = name;
+        btn.querySelector(".ms-select-option-text").textContent = opt.label;
         btn.addEventListener("click", function (e) {
           e.preventDefault();
           e.stopPropagation();
-          var next = selected.slice();
-          var idx = next.indexOf(name);
-          if (idx >= 0) next.splice(idx, 1);
-          else next.push(name);
+          var next;
+          if (!multiple) {
+            next = selected.indexOf(opt.value) >= 0 ? [] : [opt.value];
+          } else {
+            next = selected.slice();
+            var idx = next.indexOf(opt.value);
+            if (idx >= 0) next.splice(idx, 1);
+            else next.push(opt.value);
+          }
           setSelected(next);
         });
         optionButtons.push(btn);
-        panel.appendChild(btn);
+        listEl.appendChild(btn);
       });
 
       trigger.addEventListener("click", function (e) {
@@ -349,22 +411,56 @@
         document.querySelectorAll(".ms-select.open").forEach(function (node) {
           if (node !== el) node.classList.remove("open");
         });
-        if (willOpen) el.classList.add("open");
-        else el.classList.remove("open");
+        if (willOpen) {
+          el.classList.add("open");
+          if (searchInput) {
+            searchInput.value = "";
+            applyFilter("");
+            setTimeout(function () { try { searchInput.focus(); } catch (err) { /* ignore */ } }, 0);
+          }
+        } else el.classList.remove("open");
       });
       panel.addEventListener("click", function (e) { e.stopPropagation(); });
+      if (searchInput) {
+        searchInput.addEventListener("input", function () { applyFilter(searchInput.value); });
+        searchInput.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            el.classList.remove("open");
+            trigger.focus();
+          }
+        });
+      }
       clearBtn.onclick = function (e) {
         e.preventDefault();
         e.stopPropagation();
         setSelected([]);
         el.classList.remove("open");
       };
+      if (allBtn) {
+        allBtn.onclick = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var blocked = typeof cfg.getPeerValues === "function" ? (cfg.getPeerValues() || []) : [];
+          var blockSet = {};
+          blocked.forEach(function (id) { blockSet[id] = true; });
+          var next = opts.map(function (o) { return o.value; }).filter(function (v) { return !blockSet[v]; });
+          setSelected(next);
+        };
+      }
 
       el.appendChild(trigger);
       el.appendChild(panel);
       el._msGetValue = function () { return selected.join("、"); };
+      el._msGetValues = function () { return selected.slice(); };
+      el._msGetIds = function () { return selected.slice(); };
       el._msSetValue = function (text) {
-        setSelected(splitDeptValues(text));
+        setSelected(Array.isArray(text) ? text.map(String) : splitDeptValues(text), true);
+      };
+      el._msSetValues = function (vals) { setSelected(vals || [], true); };
+      el._msRemoveValues = function (vals) {
+        var drop = {};
+        (vals || []).forEach(function (v) { drop[String(v)] = true; });
+        setSelected(selected.filter(function (v) { return !drop[v]; }), true);
       };
       syncLabel();
 
@@ -381,6 +477,48 @@
       if (!el) return "";
       if (typeof el._msGetValue === "function") return el._msGetValue();
       return "";
+    }
+    function readMsIds(el) {
+      if (!el) return [];
+      if (typeof el._msGetIds === "function") return el._msGetIds();
+      return [];
+    }
+    function peopleSelectOptions() {
+      return rosterUsers()
+        .filter(function (u) { return u && u.id && String(u.id).indexOf("missing_") !== 0; })
+        .map(function (u) {
+          return {
+            value: u.id,
+            label: u.name + (u.line ? " · " + u.line : ""),
+            keywords: [u.name, u.line, u.loginName, u.username].filter(Boolean).join(" ")
+          };
+        });
+    }
+    /** 牵头/协同：同部门多选样式 + 模糊搜索；牵头/协同互斥 */
+    function renderPeopleSelect(el, selectedIds) {
+      if (!el) return;
+      var role = el.getAttribute("data-picker") || "";
+      var scope = el.closest("form") || document;
+      var peer = role === "leads" ? scope.querySelector('.ms-select[data-picker="collabs"]')
+        : role === "collabs" ? scope.querySelector('.ms-select[data-picker="leads"]') : null;
+      renderMultiSelect(el, peopleSelectOptions(), selectedIds || [], {
+        multiple: true,
+        searchable: true,
+        selectAll: role === "collabs",
+        clearTitle: role === "leads" ? "清空牵头" : "清空协同",
+        getPeerValues: function () { return readMsIds(peer); },
+        onChange: function (vals) {
+          if (peer && typeof peer._msRemoveValues === "function") peer._msRemoveValues(vals);
+        }
+      });
+    }
+    function readChipPicker(el) {
+      // 兼容旧芯片选择器；新控件走 readMsIds
+      if (!el) return [];
+      if (typeof el._msGetIds === "function") return el._msGetIds();
+      return Array.prototype.slice.call(el.querySelectorAll(".person-chip.active")).map(function (b) {
+        return b.getAttribute("data-uid");
+      });
     }
 
     document.getElementById("top-name").textContent = me.name;
@@ -676,25 +814,17 @@
         if (hit) shortEl.value = hit.short || "";
       });
     }
-    function selectAllCollabs(pickerId, leadsPickerId) {
-      var leads = readChipPicker(document.getElementById(leadsPickerId));
-      var leadSet = {};
-      leads.forEach(function (id) { leadSet[id] = true; });
-      var el = document.getElementById(pickerId);
-      el.querySelectorAll(".person-chip").forEach(function (btn) {
-        var uid = btn.getAttribute("data-uid");
-        if (leadSet[uid]) btn.classList.remove("active");
-        else btn.classList.add("active");
-      });
-    }
     var creatingProject = false;
     function openModal() {
       creatingProject = false;
       document.getElementById("new-form").reset();
       fillCategorySelect(document.getElementById("n-category"), PMLOG.CATEGORIES[0]);
-      renderChipPicker(document.getElementById("n-leads"), isLeader ? [] : [me.id]);
-      renderChipPicker(document.getElementById("n-collabs"), []);
-      renderMultiSelect(document.getElementById("n-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], "");
+      renderPeopleSelect(document.getElementById("n-leads"), isLeader ? [] : [me.id]);
+      renderPeopleSelect(document.getElementById("n-collabs"), []);
+      renderMultiSelect(document.getElementById("n-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], "", {
+        searchable: true,
+        clearTitle: "清空部门"
+      });
       refreshSystemDatalist();
       bindSystemNameInput("n-system-name", "n-system-short", false);
       modal.classList.remove("hidden");
@@ -1162,11 +1292,6 @@
         }
       };
     }
-    var nCollabAll = document.getElementById("n-collabs-select-all");
-    if (nCollabAll) nCollabAll.onclick = function () { selectAllCollabs("n-collabs", "n-leads"); };
-    var dCollabAll = document.getElementById("d-collabs-select-all");
-    if (dCollabAll) dCollabAll.onclick = function () { selectAllCollabs("d-collabs", "d-leads"); };
-
     document.getElementById("new-form").onsubmit = function (e) {
       e.preventDefault();
       if (creatingProject || modal.classList.contains("hidden")) return;
@@ -1176,9 +1301,9 @@
       var systemShort = document.getElementById("n-system-short").value.trim();
       if (!systemName) return alert("系统名称为必填");
       if (!systemShort) return alert("系统简称为必填（选择已有系统会自动带出，新建请先填写简称）");
-      var leadIds = readChipPicker(document.getElementById("n-leads"));
+      var leadIds = readMsIds(document.getElementById("n-leads"));
       if (!leadIds.length) return alert("请至少选择一位牵头责任人");
-      var collabIds = readChipPicker(document.getElementById("n-collabs"));
+      var collabIds = readMsIds(document.getElementById("n-collabs"));
       var overlap = collabIds.filter(function (id) { return leadIds.indexOf(id) >= 0; });
       if (overlap.length) return alert("协同责任人不能与牵头责任人重叠");
       if (!PMLOG.Store.findSystem(systemName)) {
@@ -1262,11 +1387,14 @@
       document.getElementById("d-name").value = p.name || "";
       document.getElementById("d-creator").value = p.createdBy ? userName(p.createdBy) : "";
       document.getElementById("d-created").value = p.createdAt || "";
-      renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], p.sysDept || p.reqDept || "");
+      renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], p.sysDept || p.reqDept || "", {
+        searchable: true,
+        clearTitle: "清空部门"
+      });
       document.getElementById("d-vendor").value = p.vendor || "";
       document.getElementById("d-ops-owner").value = p.opsOwner || "";
-      renderChipPicker(document.getElementById("d-leads"), p.leadIds || []);
-      renderChipPicker(document.getElementById("d-collabs"), p.collabIds || []);
+      renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
+      renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
     }
 
     function clearSubtaskForm() {
@@ -1329,13 +1457,13 @@
     };
     document.getElementById("btn-save-basic").onclick = function () {
       if (!currentDetailId) return;
-      var leadIds = readChipPicker(document.getElementById("d-leads"));
+      var leadIds = readMsIds(document.getElementById("d-leads"));
       if (!leadIds.length) return alert("请至少选择一位牵头责任人");
       var name = document.getElementById("d-name").value.trim();
       if (!name) return alert("项目名称为必填");
       var systemName = document.getElementById("d-system-name").value.trim();
       var systemShort = document.getElementById("d-system-short").value.trim();
-      var collabIds = readChipPicker(document.getElementById("d-collabs"));
+      var collabIds = readMsIds(document.getElementById("d-collabs"));
       if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
         return alert("协同责任人不能与牵头责任人重叠");
       }

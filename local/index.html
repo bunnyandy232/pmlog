@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201d" />
+  <link rel="stylesheet" href="app.css?v=20261201e" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -280,14 +280,17 @@
             <div class="form-row"><label>创建人</label><input id="d-creator" readonly class="readonly-field" /></div>
             <div class="form-row"><label>创建时间</label><input id="d-created" readonly class="readonly-field" /></div>
             <div class="basic-meta-row">
-              <div class="form-row"><label>牵头责任人</label><div class="chip-picker" id="d-leads" data-picker="leads"></div></div>
               <div class="form-row">
-                <label>协同责任人 <button type="button" class="btn btn-ghost btn-xs" id="d-collabs-select-all">全选</button></label>
-                <div class="chip-picker" id="d-collabs" data-picker="collabs"></div>
+                <label>牵头责任人</label>
+                <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
+              </div>
+              <div class="form-row">
+                <label>协同责任人</label>
+                <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
               </div>
               <div class="form-row">
                 <label>系统管理部门</label>
-                <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（可多选）"></div>
+                <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（可多选，可搜索）"></div>
               </div>
               <div class="form-row"><label for="d-vendor">系统供应商</label><input id="d-vendor" /></div>
               <div class="form-row"><label for="d-ops-owner">运维人员主岗</label><input id="d-ops-owner" /></div>
@@ -308,8 +311,8 @@
           <form id="subtask-form" class="pf-grid dense subtask-form" onsubmit="return false;">
             <div class="subtask-fields-row">
               <div class="form-row st-matter"><label for="st-matter">事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
-              <div class="form-row st-plan-end"><label for="st-plan-end">计划完成时间</label><input type="date" id="st-plan-end" /></div>
               <div class="form-row st-deliverable"><label for="st-deliverable">交付物</label><input id="st-deliverable" placeholder="可选" /></div>
+              <div class="form-row st-plan-end"><label for="st-plan-end">计划完成时间</label><input type="date" id="st-plan-end" /></div>
             </div>
             <div class="form-row full"><label for="st-desc">完成/计划描述 *</label>
               <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写完成情况或工作计划（必填）"></textarea>
@@ -356,14 +359,17 @@
             <input id="n-system-short" placeholder="选择已有系统自动带出；新建时必填" />
           </div>
           <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
-          <div class="form-row full"><label>牵头责任人 *</label><div class="chip-picker" id="n-leads" data-picker="leads"></div></div>
-          <div class="form-row full">
-            <label>协同责任人 <button type="button" class="btn btn-ghost btn-xs" id="n-collabs-select-all">全选</button></label>
-            <div class="chip-picker" id="n-collabs" data-picker="collabs"></div>
+          <div class="form-row">
+            <label>牵头责任人 *</label>
+            <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
+          </div>
+          <div class="form-row">
+            <label>协同责任人</label>
+            <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
           </div>
           <div class="form-row">
             <label>系统管理部门</label>
-            <div class="ms-select" id="n-sys-dept" data-placeholder="请选择部门（可多选）"></div>
+            <div class="ms-select" id="n-sys-dept" data-placeholder="请选择部门（可多选，可搜索）"></div>
           </div>
           <div class="form-row"><label for="n-vendor">系统供应商</label><input id="n-vendor" /></div>
           <div class="form-row"><label for="n-ops-owner">运维人员主岗</label><input id="n-ops-owner" /></div>
@@ -383,13 +389,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201d" defer></script>
-  <script src="supabase-client.js?v=20261201d" defer></script>
-  <script src="data.js?v=20261201d" defer></script>
-  <script src="admin-users.js?v=20261201d" defer></script>
-  <script src="admin-api.js?v=20261201d" defer></script>
-  <script src="auth.js?v=20261201d" defer></script>
-  <script src="store.js?v=20261201d" defer></script>
-  <script src="app.js?v=20261201d" defer></script>
+  <script src="config.js?v=20261201e" defer></script>
+  <script src="supabase-client.js?v=20261201e" defer></script>
+  <script src="data.js?v=20261201e" defer></script>
+  <script src="admin-users.js?v=20261201e" defer></script>
+  <script src="admin-api.js?v=20261201e" defer></script>
+  <script src="auth.js?v=20261201e" defer></script>
+  <script src="store.js?v=20261201e" defer></script>
+  <script src="app.js?v=20261201e" defer></script>
 </body>
 </html>
