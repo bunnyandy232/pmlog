@@ -680,6 +680,15 @@
       document.getElementById("kpi-tasks-by-cat").innerHTML = catHtml("t");
     }
 
+    /** 首页展示：取子任务中最早的计划完成时间（无则 —） */
+    function projectPlanEndText(p) {
+      var dates = (p.tasks || [])
+        .map(function (t) { return String((t && t.planEnd) || "").trim(); })
+        .filter(Boolean)
+        .sort();
+      if (!dates.length) return "—";
+      return dates[0];
+    }
     function renderTable(list) {
       var tb = document.getElementById("project-tbody");
       if (!list.length) {
@@ -690,6 +699,13 @@
       tb.innerHTML = list.map(function (p, idx) {
         var hl = PMLOG.Store.highlightClass(p);
         var newTag = hl ? "<span class=\"new-tag\">[New]</span>" : "";
+        var planText = projectPlanEndText(p);
+        var allPlans = (p.tasks || [])
+          .map(function (t) { return String((t && t.planEnd) || "").trim(); })
+          .filter(Boolean)
+          .sort()
+          .filter(function (d, i, arr) { return arr.indexOf(d) === i; })
+          .join("、");
         return "<tr>" +
           "<td>" + (idx + 1) + "</td>" +
           "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
@@ -698,7 +714,8 @@
           newTag + escapeHtml(p.name) + "</a></td>" +
           "<td>" + assigneeHtml(p) + "</td>" +
           "<td>" + taskSummaryHtml(p) + "</td>" +
-          "<td>" + escapeHtml(p.createdAt || "—") + "</td></tr>";
+          "<td" + (allPlans ? " title=\"" + escapeHtml(allPlans) + "\"" : "") + ">" +
+          escapeHtml(planText) + "</td></tr>";
       }).join("");
     }
 
@@ -1734,12 +1751,92 @@
       }
       return { done: raw, target: "" };
     }
-    function buildFullExportRows(list) {
-      var rows = [FULL_EXPORT_HEADERS.slice()];
+    function ymdAddDays(base, days) {
+      var d = base ? new Date(base) : new Date();
+      if (isNaN(d.getTime())) d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+    function ensurePlanExportRange() {
+      var startEl = document.getElementById("export-plan-start");
+      var endEl = document.getElementById("export-plan-end");
+      if (!startEl || !endEl) return { start: "", end: "" };
+      if (!startEl.value && !endEl.value) {
+        var todayStr = ymdAddDays(null, 0);
+        var now = new Date();
+        var day = now.getDay();
+        var mondayOffset = day === 0 ? -6 : 1 - day;
+        var monday = ymdAddDays(todayStr, mondayOffset);
+        var sunday = ymdAddDays(monday, 6);
+        startEl.value = monday;
+        endEl.value = sunday;
+      }
+      return { start: startEl.value || "", end: endEl.value || "" };
+    }
+    ensurePlanExportRange();
+
+    function inPlanEndRange(planEnd, start, end) {
+      var pe = String(planEnd || "").trim();
+      if (!pe) return false;
+      if (start && pe < start) return false;
+      if (end && pe > end) return false;
+      return true;
+    }
+    function readPlanExportRangeOrAlert() {
+      var range = ensurePlanExportRange();
+      if (range.start && range.end && range.start > range.end) {
+        alert("计划完成起始日期不能晚于结束日期");
+        return null;
+      }
+      return range;
+    }
+    function filterTasksByPlanRange(list, start, end) {
+      var out = [];
       (list || []).forEach(function (p) {
-        var tasks = (p.tasks || []).slice();
-        if (!tasks.length) tasks = [{}];
-        tasks.forEach(function (t) {
+        var tasks = (p.tasks || []).filter(function (t) {
+          return inPlanEndRange(t.planEnd, start, end);
+        });
+        if (!tasks.length) return;
+        out.push({ project: p, tasks: tasks });
+      });
+      return out;
+    }
+
+    function buildFullExportRows(list, start, end) {
+      var rows = [FULL_EXPORT_HEADERS.slice()];
+      var filtered = filterTasksByPlanRange(list, start, end);
+      // 无起止时不过滤（兼容清空）；有起止则只导出命中子任务
+      var useFilter = !!(start || end);
+      if (!useFilter) {
+        (list || []).forEach(function (p) {
+          var tasks = (p.tasks || []).slice();
+          if (!tasks.length) tasks = [{}];
+          tasks.forEach(function (t) {
+            var split = splitProgressForExport(t.progressDesc);
+            rows.push([
+              p.category || "",
+              p.systemName || "",
+              p.systemShort || "",
+              p.name || "",
+              (p.leadIds || []).map(userName).join("、"),
+              (p.collabIds || []).map(userName).join("、"),
+              t.matter || "",
+              split.done,
+              split.target,
+              t.planEnd || "",
+              p.sysDept || p.reqDept || "",
+              p.vendor || "",
+              p.opsOwner || "",
+              p.createdBy ? userName(p.createdBy) : "",
+              p.createdAt || ""
+            ]);
+          });
+        });
+        return rows;
+      }
+      filtered.forEach(function (item) {
+        var p = item.project;
+        item.tasks.forEach(function (t) {
           var split = splitProgressForExport(t.progressDesc);
           rows.push([
             p.category || "",
@@ -1763,62 +1860,28 @@
       return rows;
     }
     document.getElementById("btn-export-detail").onclick = function () {
-      var rows = buildFullExportRows(exportList());
+      var range = readPlanExportRangeOrAlert();
+      if (!range) return;
+      var rows = buildFullExportRows(exportList(), range.start, range.end);
       if (rows.length === 1) {
-        rows.push(["", "", "", "暂无项目可导出", "", "", "", "", "", "", "", "", "", "", ""]);
+        rows.push(["", "", "", "所选计划完成时间范围内暂无数据", "", "", "", "", "", "", "", "", "", "", ""]);
       }
-      downloadSheet(rows, "全量明细", "PMLog全量明细.xlsx");
+      var suffix = (range.start || "") + "_" + (range.end || "");
+      downloadSheet(rows, "全量明细", "PMLog全量明细_" + suffix + ".xlsx");
     };
-
-    function ymdAddDays(base, days) {
-      var d = base ? new Date(base) : new Date();
-      if (isNaN(d.getTime())) d = new Date();
-      d.setDate(d.getDate() + days);
-      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-    }
-    function ensureWeekExportDefaults() {
-      var startEl = document.getElementById("export-week-start");
-      var endEl = document.getElementById("export-week-end");
-      if (!startEl || !endEl) return;
-      if (!startEl.value || !endEl.value) {
-        var todayStr = ymdAddDays(null, 0);
-        // 默认本周一至周日
-        var now = new Date();
-        var day = now.getDay(); // 0 Sun
-        var mondayOffset = day === 0 ? -6 : 1 - day;
-        var monday = ymdAddDays(todayStr, mondayOffset);
-        var sunday = ymdAddDays(monday, 6);
-        if (!startEl.value) startEl.value = monday;
-        if (!endEl.value) endEl.value = sunday;
-      }
-    }
-    ensureWeekExportDefaults();
-
-    function inPlanEndRange(planEnd, start, end) {
-      var pe = String(planEnd || "").trim();
-      if (!pe) return false;
-      if (start && pe < start) return false;
-      if (end && pe > end) return false;
-      return true;
-    }
 
     var btnExportWeek = document.getElementById("btn-export-week");
     if (btnExportWeek) btnExportWeek.onclick = function () {
-      ensureWeekExportDefaults();
-      var start = (document.getElementById("export-week-start") || {}).value || "";
-      var end = (document.getElementById("export-week-end") || {}).value || "";
-      if (start && end && start > end) {
-        alert("计划完成起始日期不能晚于结束日期");
-        return;
-      }
+      var range = readPlanExportRangeOrAlert();
+      if (!range) return;
       var rows = [[
         "系统简称", "项目名称", "事项/功能", "完成/计划描述",
         "交付物", "计划完成时间", "实际完成时间", "牵头责任人"
       ]];
-      exportList().forEach(function (p) {
+      filterTasksByPlanRange(exportList(), range.start, range.end).forEach(function (item) {
+        var p = item.project;
         var leads = (p.leadIds || []).map(userName).filter(Boolean).join("、");
-        (p.tasks || []).forEach(function (t) {
-          if (!inPlanEndRange(t.planEnd, start, end)) return;
+        item.tasks.forEach(function (t) {
           rows.push([
             p.systemShort || "",
             p.name || "",
@@ -1834,7 +1897,7 @@
       if (rows.length === 1) {
         rows.push(["", "", "所选计划完成时间范围内暂无子任务", "", "", "", "", ""]);
       }
-      var suffix = (start || "") + "_" + (end || "");
+      var suffix = (range.start || "") + "_" + (range.end || "");
       downloadSheet(rows, "项目周报", "PMLog周报_" + suffix + ".xlsx");
     };
 

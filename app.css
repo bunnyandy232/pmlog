@@ -143,9 +143,15 @@ code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-si
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
 }
 .list-actions-main .btn-emphasis + .btn-emphasis {
   margin-left: 0;
+}
+.list-actions-main .list-actions-trail {
+  margin-left: auto;
 }
 [data-theme="dark"] .btn-emphasis {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -731,7 +737,7 @@ a.brand-inline:visited span {
   font-size: 12.5px;
   line-height: 1.4;
 }
-.list-actions-main .export-week-range {
+.list-actions-main .export-plan-range {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -744,7 +750,7 @@ a.brand-inline:visited span {
   font-size: 12px;
   white-space: nowrap;
 }
-.list-actions-main .export-week-range input[type="date"] {
+.list-actions-main .export-plan-range input[type="date"] {
   width: 126px;
   min-width: 0;
   height: 26px;
@@ -756,8 +762,15 @@ a.brand-inline:visited span {
   font: inherit;
   font-size: 12px;
 }
-.list-actions-main .export-week-range .range-sep {
+.list-actions-main .export-plan-range .range-sep {
   color: var(--muted);
+}
+@media (max-width: 1100px) {
+  .list-actions-main .list-actions-trail {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 .modal-dense .chip-picker { /* 弹窗内责任人完整展开，不出现内部滚动 */ }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
