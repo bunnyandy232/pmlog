@@ -1189,8 +1189,14 @@
       if (!payloads.length) {
         throw new Error("没有可导入的有效行（必填：项目类别、系统名称、项目名称；未知系统须填系统简称）");
       }
-      var created = PMLOG.Store.importProjects(payloads, me);
-      return { created: created.length, skipped: skipped, warnings: warnAll };
+      var result = PMLOG.Store.importProjects(payloads, me) || {};
+      return {
+        created: result.created || 0,
+        mergedRows: result.mergedRows || 0,
+        tasksAdded: result.tasksAdded || 0,
+        skipped: skipped,
+        warnings: warnAll
+      };
     }
 
     function rosterNamesForTemplate() {
@@ -1494,10 +1500,17 @@
           });
         }).then(function (result) {
           hideBusy(btnImportProject);
-          var msg = "成功导入 " + result.created + " 个项目。";
-          if (result.skipped.length) msg += "\n跳过 " + result.skipped.length + " 行：\n" + result.skipped.slice(0, 8).join("\n");
-          if (result.warnings.length) msg += "\n注意：\n" + result.warnings.slice(0, 8).join("\n");
-          msg += "\n（创建人/创建时间由系统生成；可同步导入首条子任务）";
+          var msg = "成功新建 " + (result.created || 0) + " 个项目";
+          if (result.mergedRows) msg += "，归集合并 " + result.mergedRows + " 行到已有/同名项目";
+          if (result.tasksAdded) msg += "，写入子任务 " + result.tasksAdded + " 条";
+          msg += "。";
+          if (result.skipped && result.skipped.length) {
+            msg += "\n跳过 " + result.skipped.length + " 行：\n" + result.skipped.slice(0, 8).join("\n");
+          }
+          if (result.warnings && result.warnings.length) {
+            msg += "\n注意：\n" + result.warnings.slice(0, 8).join("\n");
+          }
+          msg += "\n（同名项目按类别+系统名称+系统简称+项目名称归集；子任务进入历史归档）";
           alert(msg);
         }).catch(function (err) {
           hideBusy(btnImportProject);
@@ -1631,13 +1644,35 @@
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
     }
 
+    var editingSubtaskId = null;
     function clearSubtaskForm() {
+      editingSubtaskId = null;
       document.getElementById("st-matter").value = "";
       document.getElementById("st-desc").value = "";
       document.getElementById("st-plan-end").value = "";
       document.getElementById("st-deliverable").value = "";
       var ae = document.getElementById("st-actual-end");
       if (ae) ae.value = "";
+      var addBtn = document.getElementById("btn-add-subtask");
+      if (addBtn) addBtn.textContent = "添加";
+      var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
+      if (cancelEdit) cancelEdit.classList.add("hidden");
+    }
+    function beginEditSubtask(task) {
+      if (!task) return;
+      editingSubtaskId = task.id;
+      document.getElementById("st-matter").value = task.matter || "";
+      document.getElementById("st-desc").value = task.progressDesc || "";
+      document.getElementById("st-plan-end").value = task.planEnd || "";
+      document.getElementById("st-deliverable").value = task.deliverable || "";
+      var ae = document.getElementById("st-actual-end");
+      if (ae) ae.value = task.actualEnd || "";
+      var addBtn = document.getElementById("btn-add-subtask");
+      if (addBtn) addBtn.textContent = "保存修改";
+      var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
+      if (cancelEdit) cancelEdit.classList.remove("hidden");
+      var panel = document.getElementById("mod-tasks");
+      if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function renderSubtaskArchive(p) {
@@ -1645,11 +1680,11 @@
       if (!tb) return;
       var rows = tasksNewestFirst(p.tasks || []);
       if (!rows.length) {
-        tb.innerHTML = "<tr><td colspan=\"9\" class=\"empty-cell\">暂无子任务归档</td></tr>";
+        tb.innerHTML = "<tr><td colspan=\"10\" class=\"empty-cell\">暂无子任务归档</td></tr>";
         return;
       }
       tb.innerHTML = rows.map(function (t) {
-        return "<tr>" +
+        return "<tr data-tid=\"" + escapeHtml(t.id) + "\">" +
           "<td>" + dash(p.systemShort) + "</td>" +
           "<td>" + dash(p.name) + "</td>" +
           "<td>" + dash(t.matter) + "</td>" +
@@ -1659,7 +1694,10 @@
           "<td>" + dash(t.actualEnd) + "</td>" +
           "<td>" + dash(t.createdAt) + "</td>" +
           "<td>" + dash(t.createdBy ? userName(t.createdBy) : "") + "</td>" +
-          "</tr>";
+          "<td class=\"archive-actions\">" +
+          "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-edit=\"" + escapeHtml(t.id) + "\">编辑</button>" +
+          "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-del=\"" + escapeHtml(t.id) + "\">删除</button>" +
+          "</td></tr>";
       }).join("");
     }
 
@@ -1674,6 +1712,22 @@
       renderSubtaskArchive(p);
     }
 
+    document.getElementById("btn-delete-project").onclick = function () {
+      if (!currentDetailId) return;
+      var p = PMLOG.Store.byId(currentDetailId);
+      var label = p ? ("「" + (p.name || "未命名") + "」") : "该项目";
+      if (!confirm("确认删除项目" + label + "？删除后不可恢复（含全部子任务归档）。")) return;
+      try {
+        PMLOG.Store.removeProject(currentDetailId);
+        if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
+        currentDetailId = null;
+        location.hash = "#/";
+        refreshHome();
+        alert("项目已删除");
+      } catch (err) {
+        alert((err && err.message) || String(err));
+      }
+    };
     document.getElementById("btn-edit-basic").onclick = function () {
       if (!currentDetailId) return;
       basicEditMode = true;
@@ -1722,15 +1776,34 @@
 
     document.getElementById("btn-add-subtask").onclick = function () {
       if (!currentDetailId) return;
+      var matter = document.getElementById("st-matter").value;
+      var progressDesc = document.getElementById("st-desc").value;
+      var planEnd = document.getElementById("st-plan-end").value;
+      var actualEnd = (document.getElementById("st-actual-end") || {}).value || "";
+      var deliverable = document.getElementById("st-deliverable").value;
       try {
-        PMLOG.Store.addSubtaskAndArchive(currentDetailId, {
-          matter: document.getElementById("st-matter").value,
-          progressDesc: document.getElementById("st-desc").value,
-          planEnd: document.getElementById("st-plan-end").value,
-          actualEnd: (document.getElementById("st-actual-end") || {}).value || "",
-          deliverable: document.getElementById("st-deliverable").value,
-          createdBy: me.id
-        });
+        if (editingSubtaskId) {
+          var matterTrim = String(matter || "").trim();
+          var descTrim = String(progressDesc || "").trim();
+          if (!matterTrim) return alert("请填写事项/功能");
+          if (!descTrim) return alert("请填写完成/计划描述");
+          PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {
+            matter: matterTrim,
+            progressDesc: descTrim,
+            planEnd: planEnd || "",
+            actualEnd: actualEnd || "",
+            deliverable: deliverable || ""
+          });
+        } else {
+          PMLOG.Store.addSubtaskAndArchive(currentDetailId, {
+            matter: matter,
+            progressDesc: progressDesc,
+            planEnd: planEnd,
+            actualEnd: actualEnd,
+            deliverable: deliverable,
+            createdBy: me.id
+          });
+        }
         clearSubtaskForm();
         fillDetail(PMLOG.Store.byId(currentDetailId));
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
@@ -1738,6 +1811,37 @@
         alert((err && err.message) || String(err));
       }
     };
+    var btnCancelSubtaskEdit = document.getElementById("btn-cancel-subtask-edit");
+    if (btnCancelSubtaskEdit) {
+      btnCancelSubtaskEdit.onclick = function () {
+        clearSubtaskForm();
+      };
+    }
+    var archiveBody = document.getElementById("subtask-archive-tbody");
+    if (archiveBody) {
+      archiveBody.onclick = function (e) {
+        if (!currentDetailId) return;
+        var editBtn = e.target.closest("[data-task-edit]");
+        var delBtn = e.target.closest("[data-task-del]");
+        if (!editBtn && !delBtn) return;
+        var tid = (editBtn && editBtn.getAttribute("data-task-edit")) ||
+          (delBtn && delBtn.getAttribute("data-task-del"));
+        var p = PMLOG.Store.byId(currentDetailId);
+        var task = ((p && p.tasks) || []).find(function (t) { return t.id === tid; });
+        if (!task) return;
+        if (editBtn) {
+          beginEditSubtask(task);
+          return;
+        }
+        if (delBtn) {
+          if (!confirm("确认删除子任务「" + (task.matter || "未命名") + "」？")) return;
+          PMLOG.Store.removeTask(currentDetailId, tid);
+          if (editingSubtaskId === tid) clearSubtaskForm();
+          fillDetail(PMLOG.Store.byId(currentDetailId));
+          if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
+        }
+      };
+    }
 
     function cellOrInput(edit, field, value, type) {
       if (!edit) {

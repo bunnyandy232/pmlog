@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201t" />
+  <link rel="stylesheet" href="app.css?v=20261201u" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -261,6 +261,7 @@
           <div class="section-head compact">
             <h2>项目基础信息</h2>
             <div class="form-actions" id="basic-actions-view">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-delete-project" title="删除此项目">删除</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-edit-basic">编辑</button>
             </div>
             <div class="form-actions hidden" id="basic-actions-edit">
@@ -320,6 +321,7 @@
             <h2>项目子任务信息</h2>
             <div class="form-actions subtask-actions">
               <button type="button" class="btn btn-primary btn-sm" id="btn-add-subtask">添加</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cancel-subtask-edit">取消编辑</button>
             </div>
           </div>
           <form id="subtask-form" class="pf-grid dense subtask-form" onsubmit="return false;">
@@ -350,6 +352,7 @@
                   <th>实际完成时间</th>
                   <th>任务创建时间</th>
                   <th>创建人</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody id="subtask-archive-tbody"></tbody>
@@ -412,13 +415,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201t" defer></script>
-  <script src="supabase-client.js?v=20261201t" defer></script>
-  <script src="data.js?v=20261201t" defer></script>
-  <script src="admin-users.js?v=20261201t" defer></script>
-  <script src="admin-api.js?v=20261201t" defer></script>
-  <script src="auth.js?v=20261201t" defer></script>
-  <script src="store.js?v=20261201t" defer></script>
-  <script src="app.js?v=20261201t" defer></script>
+  <script src="config.js?v=20261201u" defer></script>
+  <script src="supabase-client.js?v=20261201u" defer></script>
+  <script src="data.js?v=20261201u" defer></script>
+  <script src="admin-users.js?v=20261201u" defer></script>
+  <script src="admin-api.js?v=20261201u" defer></script>
+  <script src="auth.js?v=20261201u" defer></script>
+  <script src="store.js?v=20261201u" defer></script>
+  <script src="app.js?v=20261201u" defer></script>
 </body>
 </html>

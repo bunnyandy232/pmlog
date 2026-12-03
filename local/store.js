@@ -677,6 +677,33 @@ window.PMLOG = window.PMLOG || {};
       return this.projects.find(function (p) { return p.id === id; }) || null;
     },
 
+    /** 同名项目归集键：类别+系统名称+系统简称+项目名称 */
+    projectIdentityKey: function (p) {
+      return [
+        String((p && p.category) || "").trim(),
+        String((p && p.systemName) || "").trim(),
+        String((p && p.systemShort) || "").trim(),
+        String((p && p.name) || "").trim()
+      ].join("\u0001").toLowerCase();
+    },
+
+    findByIdentity: function (payload) {
+      var key = this.projectIdentityKey(payload || {});
+      if (!key || key === "\u0001\u0001\u0001") return null;
+      var self = this;
+      return (this.projects || []).find(function (p) {
+        return self.projectIdentityKey(p) === key;
+      }) || null;
+    },
+
+    removeProject: function (id) {
+      var before = (this.projects || []).length;
+      this.projects = (this.projects || []).filter(function (p) { return p.id !== id; });
+      if (this.projects.length === before) throw new Error("项目不存在");
+      this.save();
+      return true;
+    },
+
     createProject: function (payload, actor, opts) {
       opts = opts || {};
       var now = today();
@@ -738,28 +765,67 @@ window.PMLOG = window.PMLOG || {};
       return project;
     },
 
-    /** 批量导入：只在末尾 save 一次；可带 initialTask 写入首条子任务 */
+    /**
+     * 批量导入：只在末尾 save 一次。
+     * 同名（类别+系统名称+系统简称+项目名称）归集为一条项目，子任务追加到归档。
+     * 若库中已有同名项目，则向其追加子任务，不重复建项。
+     */
     importProjects: function (payloads, actor) {
       var self = this;
       var created = [];
+      var mergedIntoExisting = 0;
+      var tasksAdded = 0;
+      var keyToId = {};
+      (this.projects || []).forEach(function (p) {
+        var k = self.projectIdentityKey(p);
+        if (k) keyToId[k] = p.id;
+      });
       (payloads || []).forEach(function (raw) {
         var payload = Object.assign({}, raw || {});
         var initialTask = payload.initialTask || null;
         delete payload.initialTask;
-        var p = self.createProject(payload, actor, { skipSave: true });
+        var key = self.projectIdentityKey(payload);
+        var existingId = key ? keyToId[key] : null;
+        var p = existingId ? self.byId(existingId) : null;
+        if (!p) {
+          p = self.createProject(payload, actor, { skipSave: true });
+          if (key) keyToId[key] = p.id;
+          created.push(p);
+        } else {
+          mergedIntoExisting += 1;
+          // 用导入行补齐空字段（不覆盖已有非空值）
+          ["vendor", "opsOwner", "sysDept", "reqDept"].forEach(function (field) {
+            if (!p[field] && payload[field]) p[field] = payload[field];
+          });
+          function mergeIds(field) {
+            var cur = (p[field] || []).slice();
+            (payload[field] || []).forEach(function (id) {
+              if (id && cur.indexOf(id) < 0) cur.push(id);
+            });
+            p[field] = cur;
+          }
+          mergeIds("leadIds");
+          mergeIds("collabIds");
+          touchProject(p);
+        }
         if (initialTask && (initialTask.matter || initialTask.progressDesc)) {
           try {
             self.addSubtaskAndArchive(p.id, Object.assign({
               createdBy: payload.createdBy || (actor && actor.id) || null
             }, initialTask), { skipSave: true });
+            tasksAdded += 1;
           } catch (err) {
             /* 子任务校验失败时仍保留项目 */
           }
         }
-        created.push(p);
       });
-      if (created.length) this.save();
-      return created;
+      if (created.length || mergedIntoExisting || tasksAdded) this.save();
+      return {
+        projects: created,
+        created: created.length,
+        mergedRows: mergedIntoExisting,
+        tasksAdded: tasksAdded
+      };
     },
 
     updateProject: function (id, patch) {

@@ -1067,6 +1067,19 @@ input.field-disabled:disabled {
 .project-form-head { margin-bottom: 8px; }
 .project-form-head h3 { font-size: 14px; font-weight: 700; }
 .user-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  white-space: nowrap;
+}
+#btn-delete-project {
+  color: var(--rose, #e35d6a);
+  border-color: rgba(227, 93, 106, 0.35);
+}
+#btn-delete-project:hover {
+  background: rgba(227, 93, 106, 0.12);
+}
 .pill {
   display: inline-block; border-radius: 999px; padding: 1px 8px;
   font-size: 11px; font-weight: 650; line-height: 1.5;
