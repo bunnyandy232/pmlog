@@ -1223,7 +1223,10 @@
       });
     }
     function listFormula(sheetName, count) {
-      return "=" + sheetName + "!$A$1:$A$" + count;
+      // Excel 中文/特殊表名须加引号，否则下拉名单引用失败
+      var n = Math.max(1, Number(count) || 1);
+      var safe = String(sheetName || "").replace(/'/g, "''");
+      return "='" + safe + "'!$A$1:$A$" + n;
     }
     async function buildImportTemplateWorkbook() {
       await ensureExcelJs();
@@ -1245,13 +1248,14 @@
       [
         "PMLog 全量项目导入模板使用说明",
         "",
-        "1. 在「导入数据」表按表头填写，勿改表头。",
+        "1. 在「导入数据」表按表头填写，勿改表头。填写完成后即可直接上传该文件导入。",
         "2. 必填项（表头带*）：项目类别、系统名称、项目名称。",
         "3. 系统名称可从「系统名单」下拉；已有系统可不填简称（自动匹配）；新建系统须同时填系统简称。",
         "4. 牵头/协同责任人：下拉或顿号「、」分隔多人；协同不得与牵头重复。未填牵头时默认导入人为牵头。",
-        "5. 子任务相关列（事项/功能、完成/计划描述、交付物、计划完成时间）可留空；若填写，则事项/功能与完成/计划描述必填。字段对应项目详情页子任务归档。",
-        "6. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。",
-        "7. 系统管理部门可多选（顿号分隔）；日期建议 YYYY-MM-DD。"
+        "5. 子任务相关列（事项/功能、完成/计划描述、交付物、计划完成时间）可留空；若填写，则事项/功能与完成/计划描述必填。",
+        "6. 计划完成时间请按 YYYY-MM-DD 填写（如 2026-12-31）；单元格已设该显示格式。",
+        "7. 系统管理部门可下拉选择，也可手动输入；多部门用中文顿号「、」分隔（名称建议与「部门名单」一致）。",
+        "8. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。"
       ].forEach(function (t, i) {
         var cell = guide.getCell(i + 1, 1);
         cell.value = t;
@@ -1260,15 +1264,19 @@
 
       var peopleSheet = wb.addWorksheet("人员名单");
       people.forEach(function (name, i) { peopleSheet.getCell(i + 1, 1).value = name; });
+      if (!people.length) peopleSheet.getCell(1, 1).value = "";
       var deptSheet = wb.addWorksheet("部门名单");
       depts.forEach(function (name, i) { deptSheet.getCell(i + 1, 1).value = name; });
+      if (!depts.length) deptSheet.getCell(1, 1).value = "";
       var sysSheet = wb.addWorksheet("系统名单");
       systems.forEach(function (s, i) {
         sysSheet.getCell(i + 1, 1).value = s.name;
         sysSheet.getCell(i + 1, 2).value = s.short || "";
       });
+      if (!systems.length) sysSheet.getCell(1, 1).value = "";
       var catSheet = wb.addWorksheet("选项_项目类别");
       categories.forEach(function (v, i) { catSheet.getCell(i + 1, 1).value = v; });
+      if (!categories.length) catSheet.getCell(1, 1).value = "";
       catSheet.state = "hidden";
 
       var sheet = wb.addWorksheet("导入数据");
@@ -1292,6 +1300,7 @@
       headers.forEach(function (h, i) { colIndex[h] = i + 1; });
       var rows = 80;
       function applyList(col, formula, opts) {
+        if (!col) return;
         opts = opts || {};
         var strict = opts.strict !== false;
         for (var r = 2; r <= rows + 1; r++) {
@@ -1319,17 +1328,40 @@
         promptTitle: "系统名称",
         prompt: "可从名单选择；新建系统请手填，并同时填写系统简称。"
       });
-      applyList(colIndex["牵头责任人"], listFormula("人员名单", people.length));
-      applyList(colIndex["协同责任人"], listFormula("人员名单", people.length), {
+      applyList(colIndex["牵头责任人"], listFormula("人员名单", Math.max(people.length, 1)));
+      applyList(colIndex["协同责任人"], listFormula("人员名单", Math.max(people.length, 1)), {
         strict: false,
         promptTitle: "协同责任人",
         prompt: "可下拉选一人；多人请用中文顿号「、」分隔，姓名须与人员名单一致。"
       });
-      applyList(colIndex["系统管理部门"], listFormula("部门名单", depts.length), {
+      // 系统管理部门：下拉可选，也可手动输入（含顿号多选）
+      applyList(colIndex["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)), {
         strict: false,
         promptTitle: "系统管理部门",
-        prompt: "可下拉选一个部门；多部门请用中文顿号「、」分隔，名称须与部门名单一致。"
+        prompt: "可下拉选择；也可手动输入。多部门用顿号「、」分隔。"
       });
+
+      // 计划完成时间：统一 YYYY-MM-DD 显示，并提示填写格式
+      var planCol = colIndex["计划完成时间"];
+      if (planCol) {
+        sheet.getColumn(planCol).numFmt = "yyyy-mm-dd";
+        sheet.getColumn(planCol).width = 14;
+        for (var pr = 2; pr <= rows + 1; pr++) {
+          var planCell = sheet.getCell(pr, planCol);
+          planCell.numFmt = "yyyy-mm-dd";
+          planCell.dataValidation = {
+            type: "date",
+            operator: "between",
+            allowBlank: true,
+            showErrorMessage: false,
+            showInputMessage: true,
+            promptTitle: "计划完成时间",
+            prompt: "请按 YYYY-MM-DD 填写，例如 2026-12-31",
+            formulae: [new Date(Date.UTC(2000, 0, 1)), new Date(Date.UTC(2099, 11, 31))]
+          };
+        }
+      }
+
       if (colIndex["协同责任人"]) sheet.getColumn(colIndex["协同责任人"]).width = 24;
       if (colIndex["系统管理部门"]) sheet.getColumn(colIndex["系统管理部门"]).width = 26;
       if (colIndex["系统名称"]) sheet.getColumn(colIndex["系统名称"]).width = 36;
