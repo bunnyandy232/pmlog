@@ -69,7 +69,8 @@ export default async function handler(req, res) {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const me = await userClient.auth.getUser();
+  // 必须显式传入 jwt：persistSession=false 时无参 getUser() 会误报「登录已失效」
+  const me = await userClient.auth.getUser(token);
   if (me.error || !me.data.user) return bad(res, 401, "登录已失效");
 
   const admin = createClient(url, service, {

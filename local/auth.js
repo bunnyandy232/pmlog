@@ -11,8 +11,36 @@ window.PMLOG = window.PMLOG || {};
   }
 
   function clearLocalSession() {
-    localStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem("pmlog_user");
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem("pmlog_user");
+      localStorage.removeItem("pmlog_supabase_auth");
+    } catch (e) { /* ignore */ }
+  }
+
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error("timeout"));
+      }, ms);
+      Promise.resolve(promise).then(
+        function (v) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve(v);
+        },
+        function (e) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          reject(e);
+        }
+      );
+    });
   }
 
   function mapProfile(row) {
@@ -112,33 +140,69 @@ window.PMLOG = window.PMLOG || {};
       }
     },
     clearSession: async function () {
+      // 先清本地，保证即使 signOut 挂起也能退出
       clearLocalSession();
       try {
-        await PMLOG.getSupabase().auth.signOut();
-      } catch (e) { /* ignore */ }
+        await withTimeout(
+          PMLOG.getSupabase().auth.signOut({ scope: "local" }),
+          1500
+        );
+      } catch (e) { /* ignore hang / network */ }
+      clearLocalSession();
     },
     restoreSession: async function () {
       var sb = PMLOG.getSupabase();
       function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-      var authUser = null;
+      var session = null;
       try {
         var sess = await sb.auth.getSession();
-        authUser = sess.data && sess.data.session && sess.data.session.user;
+        session = sess.data && sess.data.session;
       } catch (e) { /* ignore */ }
-      if (!authUser) {
+      if (!session) {
         await delay(80);
         try {
           var sess2 = await sb.auth.getSession();
-          authUser = sess2.data && sess2.data.session && sess2.data.session.user;
+          session = sess2.data && sess2.data.session;
         } catch (e2) { /* ignore */ }
       }
-      if (!authUser) {
+      if (!session || !session.access_token) {
         clearLocalSession();
         return null;
       }
+
+      // getSession 只读本地缓存；过期/失效 token 仍可能有 user。
+      // 用 getUser(jwt) 或 refresh 校验，避免首页像已登录但权限接口报「登录已失效」。
+      var authUser = null;
+      var now = Math.floor(Date.now() / 1000);
+      var nearExpire = !session.expires_at || session.expires_at <= now + 60;
+      try {
+        if (nearExpire && session.refresh_token) {
+          var refreshed = await withTimeout(sb.auth.refreshSession(), 8000);
+          if (refreshed && refreshed.data && refreshed.data.session) {
+            session = refreshed.data.session;
+          }
+        }
+      } catch (e) { /* continue to getUser check */ }
+      try {
+        var gu = await withTimeout(sb.auth.getUser(session.access_token), 8000);
+        authUser = gu && gu.data && gu.data.user;
+        if (gu && gu.error) authUser = null;
+      } catch (e) {
+        authUser = null;
+      }
+      if (!authUser) {
+        try {
+          await withTimeout(sb.auth.signOut({ scope: "local" }), 1000);
+        } catch (e) { /* ignore */ }
+        clearLocalSession();
+        return null;
+      }
+
       var profile = await fetchProfileById(authUser.id);
       if (!profile || !profile.active) {
-        await sb.auth.signOut();
+        try {
+          await withTimeout(sb.auth.signOut({ scope: "local" }), 1000);
+        } catch (e) { /* ignore */ }
         clearLocalSession();
         return null;
       }

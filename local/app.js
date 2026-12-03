@@ -550,7 +550,18 @@
     tick();
     setInterval(tick, 1000);
     document.getElementById("btn-logout").onclick = async function () {
-      await PMLOG.Auth.clearSession();
+      // 强制清本地会话；signOut 挂起时也不要卡住退出
+      try {
+        await Promise.race([
+          PMLOG.Auth.clearSession(),
+          new Promise(function (r) { setTimeout(r, 2000); })
+        ]);
+      } catch (e) { /* ignore */ }
+      try {
+        localStorage.removeItem("pmlog_local_session_v3");
+        localStorage.removeItem("pmlog_user");
+        localStorage.removeItem("pmlog_supabase_auth");
+      } catch (e2) { /* ignore */ }
       location.hash = "";
       // 整页重载，避免多次 boot 残留的 hashchange / interval 监听
       location.reload();
@@ -2010,7 +2021,15 @@
             "<td class=\"user-actions\">" + actions + "</td></tr>";
         }).join("") || "<tr><td colspan=\"8\" class=\"empty-cell\">暂无用户</td></tr>";
       } catch (err) {
-        body.innerHTML = "<tr><td colspan=\"8\" class=\"empty-cell\">加载失败：" + escapeHtml(err.message || String(err)) + "</td></tr>";
+        var msg = err && err.message ? String(err.message) : String(err);
+        body.innerHTML = "<tr><td colspan=\"8\" class=\"empty-cell\">加载失败：" + escapeHtml(msg) + "</td></tr>";
+        if (/登录已失效|未登录|会话已失效|重新登录/i.test(msg)) {
+          // 会话已废：立刻退回登录页，避免顶栏仍显示已登录
+          try { await PMLOG.Auth.clearSession(); } catch (e) { /* ignore */ }
+          location.hash = "";
+          location.reload();
+          return;
+        }
       }
       await renderIpBlocks();
     }
