@@ -150,12 +150,58 @@ window.PMLOG = window.PMLOG || {};
     }
   }
 
+  var FETCH_TIMEOUT_MS = 15000;
+  var FLUSH_TIMEOUT_MS = 20000;
+
+  function fetchWithTimeout(resource, options, ms) {
+    ms = ms == null ? FETCH_TIMEOUT_MS : ms;
+    options = options || {};
+    if (typeof AbortController === "undefined") {
+      return fetch(resource, options);
+    }
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () {
+      try { ctrl.abort(); } catch (e) { /* ignore */ }
+    }, ms);
+    var opts = Object.assign({}, options, { signal: ctrl.signal });
+    return fetch(resource, opts).finally(function () {
+      clearTimeout(timer);
+    });
+  }
+
+  function withTimeout(promise, ms, label) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        console.warn(label || "operation", "timed out after", ms, "ms");
+        resolve({ timedOut: true });
+      }, ms);
+      Promise.resolve(promise).then(
+        function (value) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        },
+        function (err) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          console.warn(label || "operation", err);
+          resolve(null);
+        }
+      );
+    });
+  }
+
   async function pullCloud() {
     if (!PMLOG.hasCloud || !PMLOG.hasCloud()) return null;
     try {
       var token = await accessToken();
       if (!token) return null;
-      var res = await fetch("/api/spa-bundle", {
+      var res = await fetchWithTimeout("/api/spa-bundle", {
         headers: { Authorization: "Bearer " + token }
       });
       var data = null;
@@ -177,6 +223,7 @@ window.PMLOG = window.PMLOG || {};
    * - 连续 save 只保留最新快照，避免旧 PUT 后完成覆盖新数据（导入项目首次加任务）
    * - 200ms 内多次 save 合并成一次 PUT，缩短「本地已有、云端未到」窗口
    * - reload 前必须 flush，避免刷新时拉到旧包把未推送的任务冲掉
+   * - fetch / flush 均有超时，避免首页启动永久卡住
    */
   var pushChain = Promise.resolve();
   var pushPending = null;
@@ -220,14 +267,14 @@ window.PMLOG = window.PMLOG || {};
             var merged = mergeProjectLists(cloud || [], snapshot || []);
             bodyPayload = JSON.parse(JSON.stringify(merged));
           }
-          var res = await fetch("/api/spa-bundle", {
+          var res = await fetchWithTimeout("/api/spa-bundle", {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
               Authorization: "Bearer " + token
             },
             body: JSON.stringify({ payload: bodyPayload })
-          });
+          }, FETCH_TIMEOUT_MS);
           if (!res.ok) {
             var data = null;
             try { data = await res.json(); } catch (e) { /* ignore */ }
@@ -284,6 +331,11 @@ window.PMLOG = window.PMLOG || {};
       });
     }
     return pushChain;
+  }
+
+  /** 带总超时的 flush，避免卡住首页启动 */
+  function flushPushCloudBounded(ms) {
+    return withTimeout(flushPushCloud(), ms == null ? FLUSH_TIMEOUT_MS : ms, "spa-bundle flush");
   }
 
   /**
@@ -527,7 +579,8 @@ window.PMLOG = window.PMLOG || {};
       var localBefore = (this.projects && this.projects.length)
         ? this.projects
         : (loadRaw() || []);
-      await flushPushCloud();
+      // 启动路径必须可超时退出，否则 spa-bundle PUT 挂起时首页会永久空白
+      await flushPushCloudBounded(FLUSH_TIMEOUT_MS);
       var cloud = await pullCloud();
       if (cloud !== null) {
         // 云端明确为空数组：以空为准，不再 seed 演示数据
@@ -537,14 +590,13 @@ window.PMLOG = window.PMLOG || {};
         } else {
           this.projects = mergeProjectLists(cloud, localBefore).map(normalizeProject);
           persist(this.projects);
-          await pushCloud(this.projects);
-          await flushPushCloud();
+          // 回写云端：入队即可，不阻塞首页渲染；后台继续带超时重试
+          pushCloud(this.projects);
         }
       } else if (localBefore && localBefore.length) {
         this.projects = localBefore.map(normalizeProject);
         persist(this.projects);
-        await pushCloud(this.projects);
-        await flushPushCloud();
+        pushCloud(this.projects);
       } else {
         // 无云端且无本地：保持空列表（不再写入演示种子）
         this.projects = [];
@@ -558,10 +610,10 @@ window.PMLOG = window.PMLOG || {};
     clearAllProjects: async function () {
       this.projects = [];
       persist(this.projects);
-      await flushPushCloud();
+      await flushPushCloudBounded(FLUSH_TIMEOUT_MS);
       pushReplaceAll = true;
       await enqueuePushCloud([]);
-      await flushPushCloud();
+      await flushPushCloudBounded(FLUSH_TIMEOUT_MS);
       return this;
     },
 

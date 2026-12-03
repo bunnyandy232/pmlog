@@ -44,13 +44,17 @@
   }
 
   async function bootApp(session) {
-    hideBootSplash();
     viewLogin.classList.add("hidden");
     viewApp.classList.remove("hidden");
     document.body.classList.remove("is-login");
 
-    await PMLOG.Auth.loadUsers();
-    await PMLOG.Store.reload();
+    try {
+      await PMLOG.Auth.loadUsers();
+      await PMLOG.Store.reload();
+    } finally {
+      // 数据就绪（或超时失败）后再揭开 splash，避免空壳卡住
+      hideBootSplash();
+    }
 
     // 刷新/关闭前尽力把未推送的本地变更刷上云，避免导入后首次加任务被旧包冲掉
     if (!window.__pmlogFlushBound) {
