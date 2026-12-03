@@ -1234,6 +1234,7 @@
       var categories = (PMLOG.CATEGORIES || []).slice();
       var depts = (PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || []).slice();
       var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
+      var vendors = typeof vendorOptions === "function" ? vendorOptions() : (PMLOG.VENDORS || []).slice();
       var required = {
         "项目类别": true,
         "系统名称": true,
@@ -1255,7 +1256,8 @@
         "5. 子任务相关列（事项/功能、完成/计划描述、交付物、计划完成时间）可留空；若填写，则事项/功能与完成/计划描述必填。",
         "6. 计划完成时间请按 YYYY-MM-DD 填写（如 2026-12-31）；单元格已设该显示格式。",
         "7. 系统管理部门可下拉选择，也可手动输入；多部门用中文顿号「、」分隔（名称建议与「部门名单」一致）。",
-        "8. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。"
+        "8. 系统供应商可从「供应商名单」下拉选择，也可手动输入。",
+        "9. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。"
       ].forEach(function (t, i) {
         var cell = guide.getCell(i + 1, 1);
         cell.value = t;
@@ -1268,6 +1270,9 @@
       var deptSheet = wb.addWorksheet("部门名单");
       depts.forEach(function (name, i) { deptSheet.getCell(i + 1, 1).value = name; });
       if (!depts.length) deptSheet.getCell(1, 1).value = "";
+      var vendorSheet = wb.addWorksheet("供应商名单");
+      vendors.forEach(function (name, i) { vendorSheet.getCell(i + 1, 1).value = name; });
+      if (!vendors.length) vendorSheet.getCell(1, 1).value = "";
       var sysSheet = wb.addWorksheet("系统名单");
       systems.forEach(function (s, i) {
         sysSheet.getCell(i + 1, 1).value = s.name;
@@ -1340,6 +1345,12 @@
         promptTitle: "系统管理部门",
         prompt: "可下拉选择；也可手动输入。多部门用顿号「、」分隔。"
       });
+      // 系统供应商（L列）：下拉可选，也可手动输入
+      applyList(colIndex["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
+        strict: false,
+        promptTitle: "系统供应商",
+        prompt: "可从名单下拉选择；也可手动输入其他供应商。"
+      });
 
       // 计划完成时间：统一 YYYY-MM-DD 显示，并提示填写格式
       var planCol = colIndex["计划完成时间"];
@@ -1364,6 +1375,7 @@
 
       if (colIndex["协同责任人"]) sheet.getColumn(colIndex["协同责任人"]).width = 24;
       if (colIndex["系统管理部门"]) sheet.getColumn(colIndex["系统管理部门"]).width = 26;
+      if (colIndex["系统供应商"]) sheet.getColumn(colIndex["系统供应商"]).width = 16;
       if (colIndex["系统名称"]) sheet.getColumn(colIndex["系统名称"]).width = 36;
       if (colIndex["完成/计划描述"]) sheet.getColumn(colIndex["完成/计划描述"]).width = 28;
       if (colIndex["交付物"]) sheet.getColumn(colIndex["交付物"]).width = 22;
