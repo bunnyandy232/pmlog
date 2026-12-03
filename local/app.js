@@ -1384,10 +1384,55 @@
 
     var importFileInput = document.getElementById("import-project-file");
     var importingProjects = false;
+    var btnImportProject = document.getElementById("btn-import-project");
+    var busyOverlay = document.getElementById("busy-overlay");
+    var busyOverlayText = document.getElementById("busy-overlay-text");
+    function showBusy(message, btn) {
+      if (busyOverlayText) busyOverlayText.textContent = message || "处理中…";
+      if (busyOverlay) {
+        busyOverlay.hidden = false;
+        busyOverlay.classList.remove("hidden");
+        busyOverlay.setAttribute("aria-busy", "true");
+      }
+      if (btn) {
+        if (!btn.dataset.busyLabel) btn.dataset.busyLabel = btn.textContent || "";
+        btn.disabled = true;
+        btn.classList.add("is-loading");
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = message || "处理中…";
+      }
+      document.body.classList.add("is-busy");
+    }
+    function hideBusy(btn) {
+      if (busyOverlay) {
+        busyOverlay.classList.add("hidden");
+        busyOverlay.hidden = true;
+        busyOverlay.setAttribute("aria-busy", "false");
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove("is-loading");
+        btn.setAttribute("aria-busy", "false");
+        btn.textContent = btn.dataset.busyLabel || "导入项目";
+        delete btn.dataset.busyLabel;
+      }
+      document.body.classList.remove("is-busy");
+    }
+    function nextFrame() {
+      return new Promise(function (resolve) {
+        requestAnimationFrame(function () {
+          setTimeout(resolve, 0);
+        });
+      });
+    }
     var btnDownloadTpl = document.getElementById("btn-download-import-template");
     if (btnDownloadTpl) {
       btnDownloadTpl.onclick = function () {
-        buildImportTemplateWorkbook().then(function (wb) {
+        if (importingProjects) return;
+        showBusy("正在生成模板…", btnDownloadTpl);
+        nextFrame().then(function () {
+          return buildImportTemplateWorkbook();
+        }).then(function (wb) {
           return wb.xlsx.writeBuffer();
         }).then(function (buf) {
           var blob = new Blob([buf], {
@@ -1410,16 +1455,20 @@
           a.click();
           a.remove();
           if (err) console.warn(err);
+        }).finally(function () {
+          hideBusy(btnDownloadTpl);
         });
       };
     }
-    document.getElementById("btn-import-project").onclick = function () {
-      if (importingProjects) return;
-      if (importFileInput) {
-        importFileInput.value = "";
-        importFileInput.click();
-      }
-    };
+    if (btnImportProject) {
+      btnImportProject.onclick = function () {
+        if (importingProjects) return;
+        if (importFileInput) {
+          importFileInput.value = "";
+          importFileInput.click();
+        }
+      };
+    }
     if (importFileInput) {
       importFileInput.onchange = function () {
         var file = importFileInput.files && importFileInput.files[0];
@@ -1429,22 +1478,34 @@
           return;
         }
         importingProjects = true;
-        ensureXlsx().then(function () {
-          return file.arrayBuffer();
+        showBusy("正在导入项目…", btnImportProject);
+        nextFrame().then(function () {
+          return ensureXlsx();
+        }).then(function () {
+          showBusy("正在解析表格…", btnImportProject);
+          return nextFrame().then(function () { return file.arrayBuffer(); });
         }).then(function (buf) {
-          var wb = XLSX.read(buf, { type: "array", cellDates: true });
-          var result = importProjectsFromWorkbook(wb);
-          refreshHome();
+          showBusy("正在写入项目…", btnImportProject);
+          return nextFrame().then(function () {
+            var wb = XLSX.read(buf, { type: "array", cellDates: true });
+            var result = importProjectsFromWorkbook(wb);
+            refreshHome();
+            return result;
+          });
+        }).then(function (result) {
+          hideBusy(btnImportProject);
           var msg = "成功导入 " + result.created + " 个项目。";
           if (result.skipped.length) msg += "\n跳过 " + result.skipped.length + " 行：\n" + result.skipped.slice(0, 8).join("\n");
           if (result.warnings.length) msg += "\n注意：\n" + result.warnings.slice(0, 8).join("\n");
           msg += "\n（创建人/创建时间由系统生成；可同步导入首条子任务）";
           alert(msg);
         }).catch(function (err) {
+          hideBusy(btnImportProject);
           alert((err && err.message) || String(err));
         }).finally(function () {
           importingProjects = false;
           importFileInput.value = "";
+          hideBusy(btnImportProject);
         });
       };
     }

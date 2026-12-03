@@ -295,6 +295,65 @@ a.brand-inline:visited span {
 .boot-splash.hidden { display: none !important; }
 .boot-brand { font-size: 32px; font-weight: 780; letter-spacing: 0.02em; }
 .boot-text { color: var(--muted); font-size: 13px; }
+
+.busy-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+.busy-overlay.hidden { display: none !important; }
+.busy-card {
+  min-width: 220px;
+  max-width: min(360px, 86vw);
+  padding: 22px 26px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, 0.28));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+.busy-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(11, 110, 113, 0.22);
+  border-top-color: var(--teal, #0b6e71);
+  border-radius: 50%;
+  animation: login-spin 0.75s linear infinite;
+}
+.busy-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+  line-height: 1.45;
+}
+.btn.is-loading {
+  pointer-events: none;
+  opacity: 0.82;
+  cursor: wait;
+}
+.btn.is-loading::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  vertical-align: -1px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: login-spin 0.7s linear infinite;
+}
+[data-theme="light"] .btn.btn-ghost.is-loading::after,
+.btn.btn-ghost.is-loading::after {
+  border-color: rgba(11, 110, 113, 0.25);
+  border-top-color: var(--teal, #0b6e71);
+}
 .local-tag {
   display: none;
 }

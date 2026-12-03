@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201s" />
+  <link rel="stylesheet" href="app.css?v=20261201t" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -17,6 +17,13 @@
   <div id="boot-splash" class="boot-splash" aria-live="polite">
     <div class="boot-brand">PM<span>Log</span></div>
     <p class="boot-text">加载中…</p>
+  </div>
+
+  <div id="busy-overlay" class="busy-overlay hidden" aria-live="polite" aria-busy="true" hidden>
+    <div class="busy-card">
+      <div class="busy-spinner" aria-hidden="true"></div>
+      <p class="busy-text" id="busy-overlay-text">处理中…</p>
+    </div>
   </div>
 
   <!-- 登录：默认展示，避免脚本加载期间整页空白 -->
@@ -405,13 +412,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201s" defer></script>
-  <script src="supabase-client.js?v=20261201s" defer></script>
-  <script src="data.js?v=20261201s" defer></script>
-  <script src="admin-users.js?v=20261201s" defer></script>
-  <script src="admin-api.js?v=20261201s" defer></script>
-  <script src="auth.js?v=20261201s" defer></script>
-  <script src="store.js?v=20261201s" defer></script>
-  <script src="app.js?v=20261201s" defer></script>
+  <script src="config.js?v=20261201t" defer></script>
+  <script src="supabase-client.js?v=20261201t" defer></script>
+  <script src="data.js?v=20261201t" defer></script>
+  <script src="admin-users.js?v=20261201t" defer></script>
+  <script src="admin-api.js?v=20261201t" defer></script>
+  <script src="auth.js?v=20261201t" defer></script>
+  <script src="store.js?v=20261201t" defer></script>
+  <script src="app.js?v=20261201t" defer></script>
 </body>
 </html>
