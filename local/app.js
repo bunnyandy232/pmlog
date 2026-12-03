@@ -943,7 +943,7 @@
     var IMPORT_HEADERS = [
       "项目类别", "系统名称", "系统简称", "项目名称",
       "牵头责任人", "协同责任人",
-      "事项/功能", "完成情况描述", "预计目标描述", "计划完成时间",
+      "事项/功能", "完成/计划描述", "交付物", "计划完成时间",
       "系统管理部门", "系统供应商", "运维人员主岗",
       "创建人", "创建时间"
     ];
@@ -1099,23 +1099,27 @@
         }
       }
 
-      var doneDesc = cellStr(rowGet(row, ["完成情况描述", "完成/计划描述"]));
-      var targetDesc = cellStr(rowGet(row, ["预计目标描述", "目标描述"]));
+      var progressDesc = cellStr(rowGet(row, ["完成/计划描述", "完成情况描述"]));
+      var deliverable = cellStr(rowGet(row, ["交付物"]));
+      // 旧模板「预计目标描述」兼容：无交付物列时并入完成/计划描述
+      var legacyTarget = cellStr(rowGet(row, ["预计目标描述", "目标描述"]));
+      if (legacyTarget && !deliverable) {
+        var targetLine = legacyTarget.indexOf("预计") === 0 || legacyTarget.indexOf("目标") === 0
+          ? legacyTarget
+          : ("预计目标：" + legacyTarget);
+        progressDesc = [progressDesc, targetLine].filter(Boolean).join("\n");
+      }
       var matter = cellStr(rowGet(row, ["事项/功能"]));
       var planEnd = parseDateCell(rowGet(row, ["计划完成时间"]));
-      var progressParts = [];
-      if (doneDesc) progressParts.push(doneDesc);
-      if (targetDesc) progressParts.push(targetDesc.indexOf("预计") === 0 || targetDesc.indexOf("目标") === 0 ? targetDesc : ("预计目标：" + targetDesc));
-      var progressDesc = progressParts.join("\n");
       var initialTask = null;
-      if (matter || progressDesc || planEnd) {
+      if (matter || progressDesc || deliverable || planEnd) {
         if (!matter) return { error: "填写了子任务相关列时，事项/功能为必填" };
-        if (!progressDesc) return { error: "填写了子任务相关列时，完成情况描述或预计目标描述至少填一项" };
+        if (!progressDesc) return { error: "填写了子任务相关列时，完成/计划描述为必填" };
         initialTask = {
           matter: matter,
           progressDesc: progressDesc,
           planEnd: planEnd,
-          deliverable: "",
+          deliverable: deliverable,
           createdBy: actor && actor.id
         };
       }
@@ -1245,7 +1249,7 @@
         "2. 必填项（表头带*）：项目类别、系统名称、项目名称。",
         "3. 系统名称可从「系统名单」下拉；已有系统可不填简称（自动匹配）；新建系统须同时填系统简称。",
         "4. 牵头/协同责任人：下拉或顿号「、」分隔多人；协同不得与牵头重复。未填牵头时默认导入人为牵头。",
-        "5. 子任务相关列（事项/功能、完成情况描述、预计目标描述、计划完成时间）可留空；若填写，则事项/功能必填，且完成情况/预计目标至少填一项。",
+        "5. 子任务相关列（事项/功能、完成/计划描述、交付物、计划完成时间）可留空；若填写，则事项/功能与完成/计划描述必填。字段对应项目详情页子任务归档。",
         "6. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。",
         "7. 系统管理部门可多选（顿号分隔）；日期建议 YYYY-MM-DD。"
       ].forEach(function (t, i) {
@@ -1329,8 +1333,8 @@
       if (colIndex["协同责任人"]) sheet.getColumn(colIndex["协同责任人"]).width = 24;
       if (colIndex["系统管理部门"]) sheet.getColumn(colIndex["系统管理部门"]).width = 26;
       if (colIndex["系统名称"]) sheet.getColumn(colIndex["系统名称"]).width = 36;
-      if (colIndex["完成情况描述"]) sheet.getColumn(colIndex["完成情况描述"]).width = 28;
-      if (colIndex["预计目标描述"]) sheet.getColumn(colIndex["预计目标描述"]).width = 28;
+      if (colIndex["完成/计划描述"]) sheet.getColumn(colIndex["完成/计划描述"]).width = 28;
+      if (colIndex["交付物"]) sheet.getColumn(colIndex["交付物"]).width = 22;
       return wb;
     }
 
@@ -1807,21 +1811,6 @@
       });
     }
 
-    function splitProgressForExport(progressDesc) {
-      var raw = String(progressDesc || "").trim();
-      if (!raw) return { done: "", target: "" };
-      var parts = raw.split(/\n+/);
-      var targetIdx = parts.findIndex(function (line) {
-        return /^(预计目标[:：]|目标[:：])/.test(String(line || "").trim());
-      });
-      if (targetIdx >= 0) {
-        return {
-          done: parts.slice(0, targetIdx).join("\n").trim(),
-          target: parts.slice(targetIdx).join("\n").replace(/^预计目标[:：]\s*/, "").replace(/^目标[:：]\s*/, "").trim()
-        };
-      }
-      return { done: raw, target: "" };
-    }
     function ymdAddDays(base, days) {
       var d = base ? new Date(base) : new Date();
       if (isNaN(d.getTime())) d = new Date();
@@ -1875,6 +1864,27 @@
 
     function buildFullExportRows(list, start, end) {
       var rows = [FULL_EXPORT_HEADERS.slice()];
+      function pushTaskRow(p, t) {
+        t = t || {};
+        // H/I 列与项目详情页子任务归档一致：完成/计划描述、交付物
+        rows.push([
+          p.category || "",
+          p.systemName || "",
+          p.systemShort || "",
+          p.name || "",
+          (p.leadIds || []).map(userName).join("、"),
+          (p.collabIds || []).map(userName).join("、"),
+          t.matter || "",
+          t.progressDesc || "",
+          t.deliverable || "",
+          t.planEnd || "",
+          p.sysDept || p.reqDept || "",
+          p.vendor || "",
+          p.opsOwner || "",
+          p.createdBy ? userName(p.createdBy) : "",
+          p.createdAt || ""
+        ]);
+      }
       var filtered = filterTasksByPlanRange(list, start, end);
       // 无起止时不过滤（兼容清空）；有起止则只导出命中子任务
       var useFilter = !!(start || end);
@@ -1882,51 +1892,12 @@
         (list || []).forEach(function (p) {
           var tasks = (p.tasks || []).slice();
           if (!tasks.length) tasks = [{}];
-          tasks.forEach(function (t) {
-            var split = splitProgressForExport(t.progressDesc);
-            rows.push([
-              p.category || "",
-              p.systemName || "",
-              p.systemShort || "",
-              p.name || "",
-              (p.leadIds || []).map(userName).join("、"),
-              (p.collabIds || []).map(userName).join("、"),
-              t.matter || "",
-              split.done,
-              split.target,
-              t.planEnd || "",
-              p.sysDept || p.reqDept || "",
-              p.vendor || "",
-              p.opsOwner || "",
-              p.createdBy ? userName(p.createdBy) : "",
-              p.createdAt || ""
-            ]);
-          });
+          tasks.forEach(function (t) { pushTaskRow(p, t); });
         });
         return rows;
       }
       filtered.forEach(function (item) {
-        var p = item.project;
-        item.tasks.forEach(function (t) {
-          var split = splitProgressForExport(t.progressDesc);
-          rows.push([
-            p.category || "",
-            p.systemName || "",
-            p.systemShort || "",
-            p.name || "",
-            (p.leadIds || []).map(userName).join("、"),
-            (p.collabIds || []).map(userName).join("、"),
-            t.matter || "",
-            split.done,
-            split.target,
-            t.planEnd || "",
-            p.sysDept || p.reqDept || "",
-            p.vendor || "",
-            p.opsOwner || "",
-            p.createdBy ? userName(p.createdBy) : "",
-            p.createdAt || ""
-          ]);
-        });
+        item.tasks.forEach(function (t) { pushTaskRow(item.project, t); });
       });
       return rows;
     }
