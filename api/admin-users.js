@@ -6,7 +6,7 @@
  * 其他 role=admin 的普通管理员：仅可管理 leader / employee，不可动 admin001 及其他管理员
  */
 import { createClient } from "@supabase/supabase-js";
-import { allocateLoginName } from "../supabase/login-name.mjs";
+import { allocateLoginName } from "./_login-name.mjs";
 
 const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
