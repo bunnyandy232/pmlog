@@ -420,6 +420,7 @@
             else next.push(opt.value);
           }
           setSelected(next);
+          if (!multiple) el.classList.remove("open");
         });
         optionButtons.push(btn);
         listEl.appendChild(btn);
@@ -863,6 +864,27 @@
         if (hit) shortEl.value = hit.short || "";
       });
     }
+    function vendorOptions() {
+      var seen = {};
+      var list = [];
+      function add(name) {
+        var v = String(name || "").trim();
+        if (!v || seen[v]) return;
+        seen[v] = true;
+        list.push(v);
+      }
+      (PMLOG.VENDORS || []).forEach(add);
+      (PMLOG.Store.projects || []).forEach(function (p) { add(p && p.vendor); });
+      list.sort(function (a, b) { return a.localeCompare(b, "zh"); });
+      return list;
+    }
+    function renderVendorSelect(el, selected) {
+      renderMultiSelect(el, vendorOptions(), selected || "", {
+        multiple: false,
+        searchable: true,
+        clearTitle: "清空供应商"
+      });
+    }
     var creatingProject = false;
     function openModal() {
       creatingProject = false;
@@ -874,6 +896,7 @@
         searchable: true,
         clearTitle: "清空部门"
       });
+      renderVendorSelect(document.getElementById("n-vendor"), "");
       refreshSystemDatalist();
       bindSystemNameInput("n-system-name", "n-system-short", false);
       modal.classList.remove("hidden");
@@ -1389,7 +1412,7 @@
           leadIds: leadIds,
           collabIds: collabIds,
           sysDept: readMultiSelect(document.getElementById("n-sys-dept")),
-          vendor: document.getElementById("n-vendor").value.trim(),
+          vendor: readMultiSelect(document.getElementById("n-vendor")),
           opsOwner: document.getElementById("n-ops-owner").value.trim()
         }, me);
         closeModal();
@@ -1460,7 +1483,7 @@
         searchable: true,
         clearTitle: "清空部门"
       });
-      document.getElementById("d-vendor").value = p.vendor || "";
+      renderVendorSelect(document.getElementById("d-vendor"), p.vendor || "");
       document.getElementById("d-ops-owner").value = p.opsOwner || "";
       renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
@@ -1544,7 +1567,7 @@
         systemShort: systemShort,
         sysDept: sysDept,
         reqDept: sysDept,
-        vendor: document.getElementById("d-vendor").value.trim(),
+        vendor: readMultiSelect(document.getElementById("d-vendor")),
         opsOwner: document.getElementById("d-ops-owner").value.trim(),
         leadIds: leadIds,
         collabIds: collabIds
