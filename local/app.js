@@ -362,23 +362,28 @@
         } else {
           var full = selected.map(labelOf).join("、");
           valueEl.classList.remove("is-placeholder");
-          valueEl.classList.add("is-tags");
-          trigger.setAttribute("title", full + "（共" + selected.length + "项）");
+          trigger.setAttribute("title", full + (multiple ? "（共" + selected.length + "项）" : ""));
           valueEl.setAttribute("title", full);
-          selected.forEach(function (v) {
-            var tag = document.createElement("span");
-            tag.className = "ms-select-tag";
-            tag.textContent = shortLabelOf(v);
-            tag.title = labelOf(v);
-            valueEl.appendChild(tag);
-          });
-          var count = document.createElement("span");
-          count.className = "ms-select-count";
-          count.textContent = selected.length + "人";
-          // 部门等非人员也可用「项」；根据是否含 · 粗判
-          var looksPeople = opts.some(function (o) { return String(o.label || "").indexOf(" · ") >= 0; });
-          count.textContent = selected.length + (looksPeople ? "人" : "项");
-          valueEl.appendChild(count);
+          // 单选直接显示名称；多选用标签 + 计数
+          if (!multiple) {
+            valueEl.classList.remove("is-tags");
+            valueEl.textContent = shortLabelOf(selected[0]);
+          } else {
+            valueEl.classList.add("is-tags");
+            selected.forEach(function (v) {
+              var tag = document.createElement("span");
+              tag.className = "ms-select-tag";
+              tag.textContent = shortLabelOf(v);
+              tag.title = labelOf(v);
+              valueEl.appendChild(tag);
+            });
+            var count = document.createElement("span");
+            count.className = "ms-select-count";
+            // 部门等非人员也可用「项」；根据是否含 · 粗判
+            var looksPeople = opts.some(function (o) { return String(o.label || "").indexOf(" · ") >= 0; });
+            count.textContent = selected.length + (looksPeople ? "人" : "项");
+            valueEl.appendChild(count);
+          }
         }
         syncOptions();
       }
