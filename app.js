@@ -83,6 +83,7 @@
     var viewHome = document.getElementById("view-home");
     var viewDetail = document.getElementById("view-detail");
     var viewUsers = document.getElementById("view-users");
+    var viewNew = document.getElementById("view-new");
     var currentDetailId = null;
     var basicEditMode = false;
     var taskEditMode = false;
@@ -763,11 +764,13 @@
       viewHome.classList.add("hidden");
       viewDetail.classList.add("hidden");
       viewUsers.classList.add("hidden");
+      if (viewNew) viewNew.classList.add("hidden");
     }
     function showHome() {
       currentDetailId = null;
       basicEditMode = false;
       taskEditMode = false;
+      creatingProject = false;
       hideAllViews();
       viewHome.classList.remove("hidden");
       refreshHome();
@@ -800,10 +803,38 @@
       if (typeof renderUserAdmin === "function") renderUserAdmin();
       scrollPageTop();
     }
+    function showNewProject() {
+      if (!viewNew) {
+        alert("新建项目页面未加载，请强制刷新（Ctrl+F5）后重试");
+        return;
+      }
+      currentDetailId = null;
+      basicEditMode = false;
+      taskEditMode = false;
+      creatingProject = false;
+      document.getElementById("new-form").reset();
+      fillCategorySelect(document.getElementById("n-category"), PMLOG.CATEGORIES[0]);
+      renderPeopleSelect(document.getElementById("n-leads"), isLeader ? [] : [me.id]);
+      renderPeopleSelect(document.getElementById("n-collabs"), []);
+      renderMultiSelect(document.getElementById("n-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], "", {
+        searchable: true,
+        clearTitle: "清空部门"
+      });
+      renderVendorSelect(document.getElementById("n-vendor"), "");
+      refreshSystemDatalist();
+      bindSystemNameInput("n-system-name", "n-system-short", false);
+      hideAllViews();
+      viewNew.classList.remove("hidden");
+      scrollPageTop();
+    }
     function route() {
       var hash = location.hash || "#/";
       if (hash === "#/users" || hash.indexOf("#/users?") === 0) {
         showUsers();
+        return;
+      }
+      if (hash === "#/new" || hash.indexOf("#/new?") === 0) {
+        showNewProject();
         return;
       }
       var m = hash.match(/^#\/project\/([^/]+)/);
@@ -815,6 +846,8 @@
     window.addEventListener("hashchange", hashRouteHandler);
     document.getElementById("btn-back-home").onclick = function () { location.hash = "#/"; };
     document.getElementById("btn-back-home-users").onclick = function () { location.hash = "#/"; };
+    var btnBackNew = document.getElementById("btn-back-home-new");
+    if (btnBackNew) btnBackNew.onclick = function () { location.hash = "#/"; };
     var brandHome = document.getElementById("brand-home");
     if (brandHome) {
       brandHome.onclick = async function (e) {
@@ -841,7 +874,6 @@
       showUsers();
     };
 
-    var modal = document.getElementById("modal-new");
     function refreshSystemDatalist() {
       var dl = document.getElementById("system-name-list");
       if (!dl) return;
@@ -891,25 +923,21 @@
       });
     }
     var creatingProject = false;
-    function openModal() {
-      creatingProject = false;
-      document.getElementById("new-form").reset();
-      fillCategorySelect(document.getElementById("n-category"), PMLOG.CATEGORIES[0]);
-      renderPeopleSelect(document.getElementById("n-leads"), isLeader ? [] : [me.id]);
-      renderPeopleSelect(document.getElementById("n-collabs"), []);
-      renderMultiSelect(document.getElementById("n-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], "", {
-        searchable: true,
-        clearTitle: "清空部门"
-      });
-      renderVendorSelect(document.getElementById("n-vendor"), "");
-      refreshSystemDatalist();
-      bindSystemNameInput("n-system-name", "n-system-short", false);
-      modal.classList.remove("hidden");
+    function openNewProject() {
+      if (location.hash !== "#/new") location.hash = "#/new";
+      else showNewProject();
     }
-    function closeModal() { modal.classList.add("hidden"); }
-    document.getElementById("btn-new-project").onclick = openModal;
-    document.getElementById("modal-close").onclick = closeModal;
-    document.getElementById("modal-cancel").onclick = closeModal;
+    function closeNewProject() {
+      creatingProject = false;
+      if (location.hash === "#/new" || location.hash.indexOf("#/new?") === 0) {
+        location.hash = "#/";
+      } else {
+        showHome();
+      }
+    }
+    document.getElementById("btn-new-project").onclick = openNewProject;
+    var btnCancelNew = document.getElementById("btn-cancel-new");
+    if (btnCancelNew) btnCancelNew.onclick = closeNewProject;
 
     /* ---------- 导入/导出全量字段（创建人/创建时间由系统生成） ---------- */
     var IMPORT_HEADERS = [
@@ -1391,7 +1419,7 @@
     }
     document.getElementById("new-form").onsubmit = function (e) {
       e.preventDefault();
-      if (creatingProject || modal.classList.contains("hidden")) return;
+      if (creatingProject || !viewNew || viewNew.classList.contains("hidden")) return;
       var name = document.getElementById("n-name").value.trim();
       if (!name) return alert("项目名称为必填");
       var systemName = document.getElementById("n-system-name").value.trim();
@@ -1420,7 +1448,7 @@
           vendor: readMultiSelect(document.getElementById("n-vendor")),
           opsOwner: document.getElementById("n-ops-owner").value.trim()
         }, me);
-        closeModal();
+        closeNewProject();
         refreshHome();
       } finally {
         creatingProject = false;

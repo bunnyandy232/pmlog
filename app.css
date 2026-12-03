@@ -701,29 +701,38 @@ a.brand-inline:visited span {
   padding: 14px 16px 16px; box-shadow: var(--modal-shadow); color: var(--ink);
 }
 .modal-dense { width: min(760px, 100%); }
-.modal-new-project {
-  width: min(1120px, 96vw);
-  max-height: calc(100vh - 48px);
-  overflow: auto;
+.page-new {
+  min-height: calc(100vh - 96px);
 }
-.modal-new-project #new-form {
+.panel-new-project {
+  min-height: calc(100vh - 150px);
+}
+.new-project-form {
   grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
+  gap: 14px 20px;
+  max-width: 100%;
 }
-.modal-new-project #new-form .form-row.full { grid-column: 1 / -1; }
-.modal-new-project #new-form .ms-select-panel {
-  max-height: 320px;
+.new-project-form .form-row.full { grid-column: 1 / -1; }
+.new-project-form .ms-select-panel {
+  max-height: min(48vh, 420px);
 }
-.modal-new-project #new-form .ms-select-list {
-  max-height: 260px;
+.new-project-form .ms-select-list {
+  max-height: min(42vh, 360px);
 }
-.modal-new-project #n-collabs .ms-select-value.is-tags {
-  max-height: 110px;
+/* 系统供应商：加高下拉列表，方便浏览/搜索 */
+#view-new #n-vendor .ms-select-panel {
+  max-height: min(56vh, 520px);
 }
-.modal-new-project .new-system-bar {
+#view-new #n-vendor .ms-select-list {
+  max-height: min(50vh, 460px);
+}
+#view-new #n-collabs .ms-select-value.is-tags {
+  max-height: 120px;
+}
+.page-new .new-system-bar {
   margin-bottom: 2px;
 }
-.modal-new-project .new-system-actions {
+.page-new .new-system-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -733,7 +742,7 @@ a.brand-inline:visited span {
   border-radius: 8px;
   background: var(--surface-3);
 }
-.modal-new-project .new-system-hint {
+.page-new .new-system-hint {
   color: var(--amber, #b45309);
   font-size: 12.5px;
   line-height: 1.4;
