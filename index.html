@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261204a" />
+  <link rel="stylesheet" href="app.css?v=20261204b" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -287,8 +287,9 @@
           </div>
           <form id="basic-form" class="pf-grid dense pf-grid-basic hidden">
             <div class="form-row"><label for="d-category">项目类别</label><select id="d-category" required></select></div>
-            <div class="form-row"><label for="d-system-name">系统名称</label>
-              <input id="d-system-name" list="system-name-list" autocomplete="off" placeholder="输入搜索或选择" />
+            <div class="form-row">
+              <label>系统名称</label>
+              <div class="ms-select" id="d-system-name" data-placeholder="请选择系统（可搜索）"></div>
             </div>
             <div class="form-row"><label for="d-system-short">系统简称</label><input id="d-system-short" readonly class="readonly-field" /></div>
             <div class="form-row"><label for="d-name">项目名称 *</label><input id="d-name" required /></div>
@@ -374,8 +375,9 @@
                 <span class="new-system-hint">新建项目前，须先行添加新建系统</span>
               </div>
             </div>
-            <div class="form-row"><label for="n-system-name">系统名称 *</label>
-              <input id="n-system-name" list="system-name-list" autocomplete="off" required placeholder="输入搜索或选择；可新建" />
+            <div class="form-row">
+              <label>系统名称 *</label>
+              <div class="ms-select" id="n-system-name" data-placeholder="请选择系统（可搜索，可新建）"></div>
             </div>
             <div class="form-row"><label for="n-system-short">系统简称 *</label>
               <input id="n-system-short" placeholder="选择已有系统自动带出；新建时必填" />
@@ -404,7 +406,6 @@
               <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-new">取消</button>
             </div>
           </form>
-          <datalist id="system-name-list"></datalist>
         </section>
       </main>
     </div>
@@ -415,13 +416,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261204a" defer></script>
-  <script src="supabase-client.js?v=20261204a" defer></script>
-  <script src="data.js?v=20261204a" defer></script>
-  <script src="admin-users.js?v=20261204a" defer></script>
-  <script src="admin-api.js?v=20261204a" defer></script>
-  <script src="auth.js?v=20261204a" defer></script>
-  <script src="store.js?v=20261204a" defer></script>
-  <script src="app.js?v=20261204a" defer></script>
+  <script src="config.js?v=20261204b" defer></script>
+  <script src="supabase-client.js?v=20261204b" defer></script>
+  <script src="data.js?v=20261204b" defer></script>
+  <script src="admin-users.js?v=20261204b" defer></script>
+  <script src="admin-api.js?v=20261204b" defer></script>
+  <script src="auth.js?v=20261204b" defer></script>
+  <script src="store.js?v=20261204b" defer></script>
+  <script src="app.js?v=20261204b" defer></script>
 </body>
 </html>

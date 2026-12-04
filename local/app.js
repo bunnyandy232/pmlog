@@ -346,7 +346,16 @@
           btn.hidden = !ok;
           if (ok) shown += 1;
         });
-        emptyEl.hidden = shown > 0;
+        var q = String(query || "").trim();
+        if (shown > 0) {
+          emptyEl.hidden = true;
+        } else if (cfg.allowCustom && q) {
+          emptyEl.hidden = false;
+          emptyEl.textContent = "无匹配，回车使用「" + q + "」";
+        } else {
+          emptyEl.hidden = false;
+          emptyEl.textContent = "无匹配项";
+        }
       }
       function syncLabel() {
         clearBtn.disabled = !selected.length;
@@ -453,6 +462,14 @@
           if (e.key === "Escape") {
             el.classList.remove("open");
             trigger.focus();
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (!cfg.allowCustom) return;
+            var q = String(searchInput.value || "").trim();
+            if (!q) return;
+            setSelected([q]);
+            el.classList.remove("open");
           }
         });
       }
@@ -819,8 +836,7 @@
         clearTitle: "清空部门"
       });
       renderVendorSelect(document.getElementById("n-vendor"), "");
-      refreshSystemDatalist();
-      bindSystemNameInput("n-system-name", "n-system-short", false);
+      renderSystemSelect(document.getElementById("n-system-name"), "", "n-system-short", false);
       hideAllViews();
       viewNew.classList.remove("hidden");
       scrollPageTop();
@@ -872,32 +888,38 @@
       showUsers();
     };
 
-    function refreshSystemDatalist() {
-      var dl = document.getElementById("system-name-list");
-      if (!dl) return;
+    function systemOptions() {
       var list = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
-      dl.innerHTML = list.map(function (s) {
-        return "<option value=\"" + escapeHtml(s.name) + "\"></option>";
-      }).join("");
+      return (list || []).map(function (s) {
+        return {
+          value: s.name,
+          label: s.name,
+          keywords: [s.name, s.short].filter(Boolean).join(" ")
+        };
+      });
     }
-    function bindSystemNameInput(nameId, shortId, shortReadonly) {
-      var nameEl = document.getElementById(nameId);
+    function applySystemShort(name, shortId, shortReadonly) {
       var shortEl = document.getElementById(shortId);
-      if (!nameEl || !shortEl || nameEl.__sysBound) return;
-      nameEl.__sysBound = true;
-      nameEl.addEventListener("change", function () {
-        var hit = PMLOG.Store.findSystem(nameEl.value.trim());
-        if (hit) {
-          shortEl.value = hit.short || "";
-          if (shortReadonly) shortEl.readOnly = true;
-        } else if (shortReadonly) {
-          shortEl.value = "";
+      if (!shortEl) return;
+      var hit = PMLOG.Store.findSystem(String(name || "").trim());
+      if (hit) {
+        shortEl.value = hit.short || "";
+        if (shortReadonly) shortEl.readOnly = true;
+      } else if (shortReadonly) {
+        shortEl.value = "";
+      }
+    }
+    function renderSystemSelect(el, selected, shortId, shortReadonly) {
+      renderMultiSelect(el, systemOptions(), selected || "", {
+        multiple: false,
+        searchable: true,
+        allowCustom: !shortReadonly,
+        clearTitle: "清空系统名称",
+        onChange: function (vals) {
+          applySystemShort((vals && vals[0]) || "", shortId, shortReadonly);
         }
       });
-      nameEl.addEventListener("input", function () {
-        var hit = PMLOG.Store.findSystem(nameEl.value.trim());
-        if (hit) shortEl.value = hit.short || "";
-      });
+      applySystemShort(selected || "", shortId, shortReadonly);
     }
     function vendorOptions() {
       var seen = {};
@@ -1524,13 +1546,12 @@
     var btnNewSystem = document.getElementById("btn-new-system");
     if (btnNewSystem) {
       btnNewSystem.onclick = function () {
-        var sn = document.getElementById("n-system-name").value.trim();
+        var sn = readMultiSelect(document.getElementById("n-system-name")).trim();
         var ss = document.getElementById("n-system-short").value.trim();
         try {
           var row = PMLOG.Store.upsertSystem(sn, ss);
-          document.getElementById("n-system-name").value = row.name;
+          renderSystemSelect(document.getElementById("n-system-name"), row.name, "n-system-short", false);
           document.getElementById("n-system-short").value = row.short;
-          refreshSystemDatalist();
           alert("系统名称已保存到系统库");
         } catch (err) {
           alert((err && err.message) || String(err));
@@ -1542,7 +1563,7 @@
       if (creatingProject || !viewNew || viewNew.classList.contains("hidden")) return;
       var name = document.getElementById("n-name").value.trim();
       if (!name) return alert("项目名称为必填");
-      var systemName = document.getElementById("n-system-name").value.trim();
+      var systemName = readMultiSelect(document.getElementById("n-system-name")).trim();
       var systemShort = document.getElementById("n-system-short").value.trim();
       if (!systemName) return alert("系统名称为必填");
       if (!systemShort) return alert("系统简称为必填（选择已有系统会自动带出，新建请先填写简称）");
@@ -1625,9 +1646,7 @@
     }
     function fillBasicForm(p) {
       fillCategorySelect(document.getElementById("d-category"), p.category);
-      refreshSystemDatalist();
-      bindSystemNameInput("d-system-name", "d-system-short", true);
-      document.getElementById("d-system-name").value = p.systemName || "";
+      renderSystemSelect(document.getElementById("d-system-name"), p.systemName || "", "d-system-short", true);
       document.getElementById("d-system-short").value = p.systemShort || "";
       document.getElementById("d-name").value = p.name || "";
       document.getElementById("d-creator").value = p.createdBy ? userName(p.createdBy) : "";
@@ -1744,7 +1763,7 @@
       if (!leadIds.length) return alert("请至少选择一位牵头责任人");
       var name = document.getElementById("d-name").value.trim();
       if (!name) return alert("项目名称为必填");
-      var systemName = document.getElementById("d-system-name").value.trim();
+      var systemName = readMultiSelect(document.getElementById("d-system-name")).trim();
       var systemShort = document.getElementById("d-system-short").value.trim();
       var collabIds = readMsIds(document.getElementById("d-collabs"));
       if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
