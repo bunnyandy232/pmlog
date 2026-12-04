@@ -641,7 +641,7 @@
       var hint = document.getElementById("filter-hint");
       var actions = document.getElementById("filter-actions");
       if (isLeader) {
-        hint.textContent = "可单选或多选；空选表示全员。勾选后同步更新数据视图与项目明细。";
+        hint.textContent = "可单选或多选；空选表示全员。勾选后同步更新数据视图与项目任务明细。";
         actions.classList.remove("hidden");
       } else {
         hint.textContent = "员工可查看名单但不可操作；默认仅本人。";
@@ -819,7 +819,7 @@
     function renderTable(rows) {
       var tb = document.getElementById("project-tbody");
       if (!rows.length) {
-        var emptyMsg = String(nameQuery || "").trim() ? "未找到匹配的项目或子任务" : "暂无项目";
+        var emptyMsg = String(nameQuery || "").trim() ? "未找到匹配的项目或任务" : "暂无任务明细";
         tb.innerHTML = "<tr><td colspan=\"7\" class=\"empty-cell\">" + emptyMsg + "</td></tr>";
         return;
       }
@@ -833,11 +833,9 @@
         var matterHtml;
         if (t) {
           var matter = String(t.matter || "").trim() || "—";
-          var desc = String(t.progressDesc || "").trim();
           matterHtml = "<div class=\"task-summary\"><div class=\"task-summary-item\">" +
             newTag +
             "<span class=\"task-matter\">" + escapeHtml(matter) + "</span>" +
-            (desc ? "<span class=\"task-sep\">：</span><span class=\"task-desc\">" + escapeHtml(desc) + "</span>" : "") +
             "</div></div>";
         } else {
           matterHtml = "—";
@@ -1846,12 +1844,18 @@
       });
       return out;
     }
-    function setTaskFormMode(kind) {
+    function setTaskFormMode(kind, nature) {
       var done = kind === "done";
+      var assign = (nature || currentTaskNature()) === "assign";
+      var planReq = !done && !assign;
       var lab = document.getElementById("st-desc-label");
-      if (lab) lab.textContent = done ? "完成情况描述" : "计划描述 *";
+      if (lab) lab.textContent = done ? "完成情况描述" : (planReq ? "计划描述 *" : "计划描述");
       var ta = document.getElementById("st-desc");
-      if (ta) ta.placeholder = done ? "请填写完成情况" : "请填写工作计划（必填）";
+      if (ta) {
+        ta.placeholder = done
+          ? "请填写完成情况"
+          : (planReq ? "请填写工作计划（必填）" : "请填写工作计划（选填）");
+      }
       document.querySelectorAll(".st-actual-fields").forEach(function (el) {
         el.classList.toggle("hidden", !done);
       });
@@ -1918,7 +1922,7 @@
       document.getElementById("st-actual-end").value = "";
       defaultSubtaskPeople(null);
       setTaskLeaderFieldsLocked(false);
-      setTaskFormMode("plan");
+      setTaskFormMode("plan", currentTaskNature());
       var addBtn = document.getElementById("btn-add-subtask");
       if (addBtn) addBtn.textContent = "保存";
     }
@@ -1948,7 +1952,7 @@
       document.getElementById("st-actual-end").value = task.actualEnd || "";
       defaultSubtaskPeople(task);
       setTaskLeaderFieldsLocked(restricted);
-      setTaskFormMode(task.kind === "done" ? "done" : "plan");
+      setTaskFormMode(task.kind === "done" ? "done" : "plan", nature);
       setTaskPanelCollapsed(false);
       var addBtn = document.getElementById("btn-add-subtask");
       if (addBtn) addBtn.textContent = "保存修改";
@@ -2092,7 +2096,8 @@
         }) || null)
         : null;
       var editingDone = !!(editing && editing.kind === "done");
-      if (!editingDone && !progressDesc) return alert("请填写计划描述");
+      var planNature = editing ? inferTaskNature(editing) : currentTaskNature();
+      if (!editingDone && !progressDesc && planNature !== "assign") return alert("请填写计划描述");
       try {
         if (editingSubtaskId && taskFormRestricted) {
           PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {

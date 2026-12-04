@@ -853,7 +853,7 @@ window.PMLOG = window.PMLOG || {};
     },
 
     /**
-     * 子任务录入并归档：事项/功能、完成/计划描述必填。
+     * 新建计划任务并生成对应完成情况记录。事项/功能必填；计划描述在分派时可为空。
      */
     addSubtaskAndArchive: function (projectId, task, opts) {
       opts = opts || {};
@@ -862,7 +862,6 @@ window.PMLOG = window.PMLOG || {};
       var matter = String((task && task.matter) || "").trim();
       var desc = String((task && task.progressDesc) || "").trim();
       if (!matter) throw new Error("请填写事项/功能");
-      if (!desc) throw new Error("请填写完成/计划描述");
       var createdAt = (task && task.createdAt) || today();
       var planStart = String((task && (task.planStart || task.startDate)) || createdAt).trim() || createdAt;
       var pairId = (task && task.pairId) || uid("pair");
