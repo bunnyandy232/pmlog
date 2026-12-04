@@ -41,6 +41,48 @@
     if (bootSplash) bootSplash.classList.add("hidden");
   }
 
+  function confirmDialog(message) {
+    return new Promise(function (resolve) {
+      var overlay = document.getElementById("confirm-overlay");
+      var textEl = document.getElementById("confirm-overlay-text");
+      var okBtn = document.getElementById("confirm-ok");
+      var cancelBtn = document.getElementById("confirm-cancel");
+      if (!overlay || !textEl || !okBtn || !cancelBtn) {
+        resolve(window.confirm(message));
+        return;
+      }
+      textEl.textContent = String(message || "");
+      overlay.hidden = false;
+      overlay.classList.remove("hidden");
+      overlay.setAttribute("aria-hidden", "false");
+      var done = false;
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        overlay.classList.add("hidden");
+        overlay.hidden = true;
+        overlay.setAttribute("aria-hidden", "true");
+        document.removeEventListener("keydown", onKey, true);
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        overlay.removeEventListener("click", onMask);
+        resolve(!!ok);
+      }
+      function onOk(e) { if (e) e.preventDefault(); finish(true); }
+      function onCancel(e) { if (e) e.preventDefault(); finish(false); }
+      function onMask(e) { if (e.target === overlay) finish(false); }
+      function onKey(e) {
+        if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        else if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      }
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+      overlay.addEventListener("click", onMask);
+      document.addEventListener("keydown", onKey, true);
+      setTimeout(function () { try { okBtn.focus(); } catch (err) { /* ignore */ } }, 0);
+    });
+  }
+
   async function bootApp(session) {
     viewLogin.classList.add("hidden");
     viewApp.classList.remove("hidden");
@@ -1729,11 +1771,11 @@
       renderSubtaskArchive(p);
     }
 
-    document.getElementById("btn-delete-project").onclick = function () {
+    document.getElementById("btn-delete-project").onclick = async function () {
       if (!currentDetailId) return;
       var p = PMLOG.Store.byId(currentDetailId);
       var label = p ? ("「" + (p.name || "未命名") + "」") : "该项目";
-      if (!confirm("确认删除项目" + label + "？删除后不可恢复（含全部子任务归档）。")) return;
+      if (!(await confirmDialog("确认删除项目" + label + "？删除后不可恢复（含全部子任务归档）。"))) return;
       try {
         PMLOG.Store.removeProject(currentDetailId);
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
@@ -1836,7 +1878,7 @@
     }
     var archiveBody = document.getElementById("subtask-archive-tbody");
     if (archiveBody) {
-      archiveBody.onclick = function (e) {
+      archiveBody.onclick = async function (e) {
         if (!currentDetailId) return;
         var editBtn = e.target.closest("[data-task-edit]");
         var delBtn = e.target.closest("[data-task-del]");
@@ -1851,7 +1893,7 @@
           return;
         }
         if (delBtn) {
-          if (!confirm("确认删除子任务「" + (task.matter || "未命名") + "」？")) return;
+          if (!(await confirmDialog("确认删除子任务「" + (task.matter || "未命名") + "」？"))) return;
           PMLOG.Store.removeTask(currentDetailId, tid);
           if (editingSubtaskId === tid) clearSubtaskForm();
           fillDetail(PMLOG.Store.byId(currentDetailId));
@@ -2003,7 +2045,7 @@
     }
 
     var weekCompareEl = document.getElementById("prog-week-compare");
-    if (weekCompareEl) weekCompareEl.onclick = function (e) {
+    if (weekCompareEl) weekCompareEl.onclick = async function (e) {
       if (!currentDetailId) return;
       var saveBtn = e.target.closest("[data-save-week]");
       if (saveBtn) {
@@ -2016,7 +2058,7 @@
       }
       if (!e.target.closest("#btn-archive-week")) return;
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) { /* ignore */ }
-      if (!confirm("确认归档？\n将自动保存当前文本框改动，然后：\n本周已完成 → 写入历史进度；\n下周计划 → 调整为本周已完成；\n新的下周计划清空。")) return;
+      if (!(await confirmDialog("确认归档？\n将自动保存当前文本框改动，然后：\n本周已完成 → 写入历史进度；\n下周计划 → 调整为本周已完成；\n新的下周计划清空。"))) return;
       var livePatches = collectWeekLivePatches();
       PMLOG.Store.archiveWeek(currentDetailId, livePatches);
       alert("已自动保存并归档");
@@ -2338,13 +2380,13 @@
           }
           if (btn.getAttribute("data-user-active")) {
             var next = btn.getAttribute("data-next") === "1";
-            if (!confirm(next ? "确认启用？" : "确认停用？")) return;
+            if (!(await confirmDialog(next ? "确认启用？" : "确认停用？"))) return;
             await PMLOG.AdminApi.setActive(id, next);
             await renderUserAdmin();
             return;
           }
           if (btn.getAttribute("data-user-del")) {
-            if (!confirm("确认删除用户？")) return;
+            if (!(await confirmDialog("确认删除用户？"))) return;
             await PMLOG.AdminApi.remove(id);
             await PMLOG.Auth.loadUsers();
             await renderUserAdmin();
@@ -2362,7 +2404,7 @@
           var btn = e.target.closest("[data-ip-unblock]");
           if (!btn) return;
           var ip = btn.getAttribute("data-ip-unblock");
-          if (!ip || !confirm("确认解除 IP " + ip + " 的登录封锁？")) return;
+          if (!ip || !(await confirmDialog("确认解除 IP " + ip + " 的登录封锁？"))) return;
           try {
             await PMLOG.AdminApi.unblockIp(ip);
             alert("已解除封锁");
