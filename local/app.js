@@ -702,27 +702,72 @@
       });
     }
 
+    function personIdsOn(entity) {
+      var ids = ((entity && entity.leadIds) || []).concat((entity && entity.collabIds) || []);
+      if (entity && entity.createdBy) ids.push(entity.createdBy);
+      return ids;
+    }
+    function idsHitSelected(ids) {
+      return (ids || []).some(function (id) { return selectedIds.indexOf(id) >= 0; });
+    }
+    function visibleTasksOnProject(p) {
+      var tasks = (p && p.tasks) || [];
+      if (isLeader) {
+        if (!selectedIds.length) return tasks.slice();
+        if (idsHitSelected(personIdsOn(p))) return tasks.slice();
+        return tasks.filter(function (t) { return idsHitSelected(personIdsOn(t)); });
+      }
+      if (PMLOG.Store.isProjectMember(p, me.id)) return tasks.slice();
+      return tasks.filter(function (t) { return PMLOG.Store.taskRelatedToUser(t, me.id); });
+    }
     function filteredProjects() {
       var all = sortProjectsNewestFirst(PMLOG.Store.projects || []);
       if (isLeader) {
         if (!selectedIds.length) return all;
         return all.filter(function (p) {
-          var people = (p.leadIds || []).concat(p.collabIds || []);
-          return people.some(function (id) { return selectedIds.indexOf(id) >= 0; });
+          if (idsHitSelected(personIdsOn(p))) return true;
+          return (p.tasks || []).some(function (t) { return idsHitSelected(personIdsOn(t)); });
         });
       }
       return all.filter(function (p) { return PMLOG.Store.relatedToUser(p, me.id); });
     }
-
+    function homeRowMatchesQuery(p, t, q) {
+      if (!q) return true;
+      var blob = [
+        p.name, p.systemShort, p.systemName, p.category,
+        t && t.matter, t && t.progressDesc
+      ].join(" ").toLowerCase();
+      return blob.indexOf(q) >= 0;
+    }
     function listedProjects() {
       var list = filteredProjects();
       var q = String(nameQuery || "").trim().toLowerCase();
       if (!q) return list;
       return list.filter(function (p) {
-        return String(p.name || "").toLowerCase().indexOf(q) >= 0 ||
-          String(p.systemShort || "").toLowerCase().indexOf(q) >= 0 ||
-          String(p.systemName || "").toLowerCase().indexOf(q) >= 0;
+        if (homeRowMatchesQuery(p, null, q)) return true;
+        return (p.tasks || []).some(function (t) { return homeRowMatchesQuery(p, t, q); });
       });
+    }
+    function listedHomeRows() {
+      var q = String(nameQuery || "").trim().toLowerCase();
+      var rows = [];
+      filteredProjects().forEach(function (p) {
+        var tasks = visibleTasksOnProject(p);
+        if (!tasks.length) {
+          if (homeRowMatchesQuery(p, null, q)) rows.push({ p: p, t: null });
+          return;
+        }
+        tasksNewestFirst(tasks).forEach(function (t) {
+          if (homeRowMatchesQuery(p, t, q)) rows.push({ p: p, t: t });
+        });
+      });
+      return rows;
+    }
+    function assigneeView(p, t) {
+      if (t && ((t.leadIds && t.leadIds.length) || (t.collabIds && t.collabIds.length))) {
+        return assigneeHtml(t);
+      }
+      return assigneeHtml(p);
     }
 
     function rosterLineCounts() {
@@ -743,10 +788,10 @@
       list.forEach(function (p) {
         if (!byCat[p.category]) byCat[p.category] = { p: 0, t: 0 };
         byCat[p.category].p += 1;
-        byCat[p.category].t += (p.tasks || []).length;
+        byCat[p.category].t += visibleTasksOnProject(p).length;
       });
       document.getElementById("kpi-projects").textContent = String(list.length);
-      document.getElementById("kpi-tasks").textContent = String(list.reduce(function (s, p) { return s + (p.tasks || []).length; }, 0));
+      document.getElementById("kpi-tasks").textContent = String(list.reduce(function (s, p) { return s + visibleTasksOnProject(p).length; }, 0));
       // 团队成员 = 各条线筛选名单人数合计（不含管理员兼职）
       document.getElementById("kpi-team").textContent = String(rosterLineCounts().total);
       function catHtml(key) {
@@ -768,39 +813,47 @@
       if (!dates.length) return "—";
       return dates[0];
     }
-    function renderTable(list) {
+    function renderTable(rows) {
       var tb = document.getElementById("project-tbody");
-      if (!list.length) {
-        var emptyMsg = String(nameQuery || "").trim() ? "未找到匹配的项目" : "暂无项目";
+      if (!rows.length) {
+        var emptyMsg = String(nameQuery || "").trim() ? "未找到匹配的项目或子任务" : "暂无项目";
         tb.innerHTML = "<tr><td colspan=\"7\" class=\"empty-cell\">" + emptyMsg + "</td></tr>";
         return;
       }
-      tb.innerHTML = list.map(function (p, idx) {
-        var hl = PMLOG.Store.highlightClass(p);
+      tb.innerHTML = rows.map(function (row, idx) {
+        var p = row.p;
+        var t = row.t;
+        var hlSrc = (t && t.createdAt) ? { createdAt: t.createdAt } : p;
+        var hl = PMLOG.Store.highlightClass(hlSrc);
         var newTag = hl ? "<span class=\"new-tag\">[New]</span>" : "";
-        var planText = projectPlanEndText(p);
-        var allPlans = (p.tasks || [])
-          .map(function (t) { return String((t && t.planEnd) || "").trim(); })
-          .filter(Boolean)
-          .sort()
-          .filter(function (d, i, arr) { return arr.indexOf(d) === i; })
-          .join("、");
+        var planText = t ? (String(t.planEnd || "").trim() || "—") : "—";
+        var matterHtml;
+        if (t) {
+          var matter = String(t.matter || "").trim() || "—";
+          var desc = String(t.progressDesc || "").trim();
+          matterHtml = "<div class=\"task-summary\"><div class=\"task-summary-item\">" +
+            newTag +
+            "<span class=\"task-matter\">" + escapeHtml(matter) + "</span>" +
+            (desc ? "<span class=\"task-sep\">：</span><span class=\"task-desc\">" + escapeHtml(desc) + "</span>" : "") +
+            "</div></div>";
+        } else {
+          matterHtml = "—";
+        }
         return "<tr>" +
           "<td>" + (idx + 1) + "</td>" +
           "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
           "<td>" + escapeHtml(p.category || "—") + "</td>" +
           "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
-          newTag + escapeHtml(p.name) + "</a></td>" +
-          "<td>" + assigneeHtml(p) + "</td>" +
-          "<td>" + taskSummaryHtml(p) + "</td>" +
-          "<td" + (allPlans ? " title=\"" + escapeHtml(allPlans) + "\"" : "") + ">" +
-          escapeHtml(planText) + "</td></tr>";
+          escapeHtml(p.name) + "</a></td>" +
+          "<td>" + assigneeView(p, t) + "</td>" +
+          "<td>" + matterHtml + "</td>" +
+          "<td>" + escapeHtml(planText) + "</td></tr>";
       }).join("");
     }
 
     function refreshHome() {
       renderKpis(filteredProjects());
-      renderTable(listedProjects());
+      renderTable(listedHomeRows());
     }
 
     var searchInput = document.getElementById("project-search");
@@ -808,7 +861,7 @@
       searchInput.value = nameQuery;
       searchInput.oninput = function () {
         nameQuery = searchInput.value || "";
-        renderTable(listedProjects());
+        renderTable(listedHomeRows());
       };
     }
 
@@ -836,6 +889,7 @@
     function showDetail(id) {
       var p = PMLOG.Store.byId(id);
       if (!p) { location.hash = "#/"; return; }
+      if (!isLeader && !PMLOG.Store.relatedToUser(p, me.id)) { location.hash = "#/"; return; }
       currentDetailId = id;
       basicEditMode = false;
       taskEditMode = false;
@@ -1182,7 +1236,9 @@
           progressDesc: progressDesc,
           planEnd: planEnd,
           deliverable: deliverable,
-          createdBy: actor && actor.id
+          createdBy: actor && actor.id,
+          leadIds: leadIds.slice(),
+          collabIds: (collab.ids || []).slice()
         };
       }
 
@@ -1704,6 +1760,33 @@
     }
 
     var editingSubtaskId = null;
+    function defaultSubtaskPeople(task) {
+      var p = currentDetailId ? PMLOG.Store.byId(currentDetailId) : null;
+      var leadIds;
+      var collabIds;
+      if (task) {
+        leadIds = (task.leadIds && task.leadIds.length) ? task.leadIds : ((p && p.leadIds) || []);
+        collabIds = (task.collabIds && task.collabIds.length) ? task.collabIds : ((p && p.collabIds) || []);
+      } else {
+        leadIds = (p && p.leadIds) || (isLeader ? [] : [me.id]);
+        collabIds = (p && p.collabIds) || [];
+      }
+      renderPeopleSelect(document.getElementById("st-leads"), leadIds);
+      renderPeopleSelect(document.getElementById("st-collabs"), collabIds);
+    }
+    function readSubtaskPeopleOrAlert() {
+      var leadIds = readMsIds(document.getElementById("st-leads"));
+      if (!leadIds.length) {
+        alert("请至少选择一位牵头责任人");
+        return null;
+      }
+      var collabIds = readMsIds(document.getElementById("st-collabs"));
+      if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
+        alert("协同责任人不能与牵头责任人重叠");
+        return null;
+      }
+      return { leadIds: leadIds, collabIds: collabIds };
+    }
     function clearSubtaskForm() {
       editingSubtaskId = null;
       document.getElementById("st-matter").value = "";
@@ -1712,6 +1795,7 @@
       document.getElementById("st-deliverable").value = "";
       var ae = document.getElementById("st-actual-end");
       if (ae) ae.value = "";
+      defaultSubtaskPeople(null);
       var addBtn = document.getElementById("btn-add-subtask");
       if (addBtn) addBtn.textContent = "添加";
       var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
@@ -1726,6 +1810,7 @@
       document.getElementById("st-deliverable").value = task.deliverable || "";
       var ae = document.getElementById("st-actual-end");
       if (ae) ae.value = task.actualEnd || "";
+      defaultSubtaskPeople(task);
       var addBtn = document.getElementById("btn-add-subtask");
       if (addBtn) addBtn.textContent = "保存修改";
       var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
@@ -1737,9 +1822,9 @@
     function renderSubtaskArchive(p) {
       var tb = document.getElementById("subtask-archive-tbody");
       if (!tb) return;
-      var rows = tasksNewestFirst(p.tasks || []);
+      var rows = tasksNewestFirst(visibleTasksOnProject(p));
       if (!rows.length) {
-        tb.innerHTML = "<tr><td colspan=\"10\" class=\"empty-cell\">暂无子任务归档</td></tr>";
+        tb.innerHTML = "<tr><td colspan=\"11\" class=\"empty-cell\">暂无子任务归档</td></tr>";
         return;
       }
       tb.innerHTML = rows.map(function (t) {
@@ -1753,6 +1838,7 @@
           "<td>" + dash(t.actualEnd) + "</td>" +
           "<td>" + dash(t.createdAt) + "</td>" +
           "<td>" + dash(t.createdBy ? userName(t.createdBy) : "") + "</td>" +
+          "<td>" + assigneeView(p, t) + "</td>" +
           "<td class=\"archive-actions\">" +
           "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-edit=\"" + escapeHtml(t.id) + "\">编辑</button>" +
           "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-del=\"" + escapeHtml(t.id) + "\">删除</button>" +
@@ -1840,6 +1926,8 @@
       var planEnd = document.getElementById("st-plan-end").value;
       var actualEnd = (document.getElementById("st-actual-end") || {}).value || "";
       var deliverable = document.getElementById("st-deliverable").value;
+      var people = readSubtaskPeopleOrAlert();
+      if (!people) return;
       try {
         if (editingSubtaskId) {
           var matterTrim = String(matter || "").trim();
@@ -1851,7 +1939,9 @@
             progressDesc: descTrim,
             planEnd: planEnd || "",
             actualEnd: actualEnd || "",
-            deliverable: deliverable || ""
+            deliverable: deliverable || "",
+            leadIds: people.leadIds,
+            collabIds: people.collabIds
           });
         } else {
           PMLOG.Store.addSubtaskAndArchive(currentDetailId, {
@@ -1860,7 +1950,9 @@
             planEnd: planEnd,
             actualEnd: actualEnd,
             deliverable: deliverable,
-            createdBy: me.id
+            createdBy: me.id,
+            leadIds: people.leadIds,
+            collabIds: people.collabIds
           });
         }
         clearSubtaskForm();
@@ -2121,7 +2213,7 @@
     function filterTasksByPlanRange(list, start, end) {
       var out = [];
       (list || []).forEach(function (p) {
-        var tasks = (p.tasks || []).filter(function (t) {
+        var tasks = visibleTasksOnProject(p).filter(function (t) {
           return inPlanEndRange(t.planEnd, start, end);
         });
         if (!tasks.length) return;
@@ -2135,13 +2227,15 @@
       function pushTaskRow(p, t) {
         t = t || {};
         // H/I 列与项目详情页子任务归档一致：完成/计划描述、交付物
+        var leads = (t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
+        var collabs = (t.collabIds && t.collabIds.length) ? t.collabIds : (p.collabIds || []);
         rows.push([
           p.category || "",
           p.systemName || "",
           p.systemShort || "",
           p.name || "",
-          (p.leadIds || []).map(userName).join("、"),
-          (p.collabIds || []).map(userName).join("、"),
+          leads.map(userName).join("、"),
+          collabs.map(userName).join("、"),
           t.matter || "",
           t.progressDesc || "",
           t.deliverable || "",
@@ -2158,7 +2252,7 @@
       var useFilter = !!(start || end);
       if (!useFilter) {
         (list || []).forEach(function (p) {
-          var tasks = (p.tasks || []).slice();
+          var tasks = visibleTasksOnProject(p);
           if (!tasks.length) tasks = [{}];
           tasks.forEach(function (t) { pushTaskRow(p, t); });
         });
@@ -2190,8 +2284,9 @@
       ]];
       filterTasksByPlanRange(exportList(), range.start, range.end).forEach(function (item) {
         var p = item.project;
-        var leads = (p.leadIds || []).map(userName).filter(Boolean).join("、");
         item.tasks.forEach(function (t) {
+          var leadIds = (t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
+          var leads = leadIds.map(userName).filter(Boolean).join("、");
           rows.push([
             p.systemShort || "",
             p.name || "",

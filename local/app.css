@@ -1237,6 +1237,20 @@ body.is-login .back-top {
   margin: 0;
   min-width: 0;
 }
+.subtask-form .subtask-people-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  min-width: 0;
+  align-items: start;
+}
+.subtask-form .subtask-people-row .form-row {
+  margin: 0;
+  min-width: 0;
+}
+.subtask-form .subtask-people-row .ms-select-trigger {
+  min-height: 30px;
+}
 .subtask-form .st-plan-end input[type="date"],
 .subtask-form .st-actual-end input[type="date"] {
   width: 100%;
@@ -1261,7 +1275,8 @@ body.is-login .back-top {
   }
 }
 @media (max-width: 720px) {
-  .subtask-form .subtask-fields-row {
+  .subtask-form .subtask-fields-row,
+  .subtask-form .subtask-people-row {
     grid-template-columns: 1fr;
   }
   .subtask-form .st-plan-end input[type="date"],

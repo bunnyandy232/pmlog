@@ -37,6 +37,8 @@ window.PMLOG = window.PMLOG || {};
       if (t.progressDesc == null) t.progressDesc = "";
       if (t.deliverable == null) t.deliverable = "";
       if (t.matter == null) t.matter = "";
+      if (!Array.isArray(t.leadIds)) t.leadIds = [];
+      if (!Array.isArray(t.collabIds)) t.collabIds = [];
     });
     return p;
   }
@@ -865,7 +867,9 @@ window.PMLOG = window.PMLOG || {};
         actualEnd: (task && task.actualEnd) || "",
         startDate: (task && task.startDate) || createdAt,
         createdAt: createdAt,
-        createdBy: (task && task.createdBy) || null
+        createdBy: (task && task.createdBy) || null,
+        leadIds: Array.isArray(task && task.leadIds) ? task.leadIds.slice() : [],
+        collabIds: Array.isArray(task && task.collabIds) ? task.collabIds.slice() : []
       };
       p.tasks = p.tasks || [];
       p.tasks.push(row);
@@ -1089,12 +1093,26 @@ window.PMLOG = window.PMLOG || {};
       return "";
     },
 
-    relatedToUser: function (project, userId) {
+    isProjectMember: function (project, userId) {
       if (!project || !userId) return false;
       if (project.createdBy === userId) return true;
       if ((project.leadIds || []).indexOf(userId) >= 0) return true;
       if ((project.collabIds || []).indexOf(userId) >= 0) return true;
       return false;
+    },
+    taskRelatedToUser: function (task, userId) {
+      if (!task || !userId) return false;
+      if (task.createdBy === userId) return true;
+      if ((task.leadIds || []).indexOf(userId) >= 0) return true;
+      if ((task.collabIds || []).indexOf(userId) >= 0) return true;
+      return false;
+    },
+    relatedToUser: function (project, userId) {
+      if (!project || !userId) return false;
+      if (this.isProjectMember(project, userId)) return true;
+      return (project.tasks || []).some(function (t) {
+        return PMLOG.Store.taskRelatedToUser(t, userId);
+      });
     }
   };
 })(window.PMLOG);

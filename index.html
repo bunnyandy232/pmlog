@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261204d" />
+  <link rel="stylesheet" href="app.css?v=20261204e" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -222,7 +222,7 @@
               <h2>项目明细</h2>
               <label class="list-search" for="project-search">
                 <span class="sr-only">按项目名称搜索</span>
-                <input type="search" id="project-search" placeholder="按项目名称 / 系统简称搜索" autocomplete="off" />
+                <input type="search" id="project-search" placeholder="按项目名称 / 系统简称 / 事项搜索" autocomplete="off" />
               </label>
             </div>
             <div class="form-actions list-actions-main">
@@ -338,6 +338,16 @@
               <div class="form-row st-plan-end"><label for="st-plan-end">计划完成时间</label><input type="date" id="st-plan-end" /></div>
               <div class="form-row st-actual-end"><label for="st-actual-end">实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
+            <div class="subtask-people-row">
+              <div class="form-row">
+                <label>牵头责任人 *</label>
+                <div class="ms-select" id="st-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
+              </div>
+              <div class="form-row">
+                <label>协同责任人</label>
+                <div class="ms-select" id="st-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
+              </div>
+            </div>
             <div class="form-row full"><label for="st-desc">完成/计划描述 *</label>
               <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写完成情况或工作计划（必填）"></textarea>
             </div>
@@ -359,6 +369,7 @@
                   <th>实际完成时间</th>
                   <th>任务创建时间</th>
                   <th>创建人</th>
+                  <th>责任人</th>
                   <th>操作</th>
                 </tr>
               </thead>
@@ -422,13 +433,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261204d" defer></script>
-  <script src="supabase-client.js?v=20261204d" defer></script>
-  <script src="data.js?v=20261204d" defer></script>
-  <script src="admin-users.js?v=20261204d" defer></script>
-  <script src="admin-api.js?v=20261204d" defer></script>
-  <script src="auth.js?v=20261204d" defer></script>
-  <script src="store.js?v=20261204d" defer></script>
-  <script src="app.js?v=20261204d" defer></script>
+  <script src="config.js?v=20261204e" defer></script>
+  <script src="supabase-client.js?v=20261204e" defer></script>
+  <script src="data.js?v=20261204e" defer></script>
+  <script src="admin-users.js?v=20261204e" defer></script>
+  <script src="admin-api.js?v=20261204e" defer></script>
+  <script src="auth.js?v=20261204e" defer></script>
+  <script src="store.js?v=20261204e" defer></script>
+  <script src="app.js?v=20261204e" defer></script>
 </body>
 </html>
