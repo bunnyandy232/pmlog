@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261204e" />
+  <link rel="stylesheet" href="app.css?v=20261204f" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -323,53 +323,62 @@
           </form>
         </section>
 
-        <section class="panel" id="mod-tasks">
+        <section class="panel is-collapsed" id="mod-tasks">
           <div class="section-head compact">
-            <h2>项目子任务信息</h2>
+            <h2>项目任务维护</h2>
             <div class="form-actions subtask-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-add-subtask">添加</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cancel-subtask-edit">取消编辑</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-task">分派任务</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-subtask">保存</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-subtask-edit">取消</button>
             </div>
           </div>
           <form id="subtask-form" class="pf-grid dense subtask-form" onsubmit="return false;">
-            <div class="subtask-fields-row">
-              <div class="form-row st-matter"><label for="st-matter">事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
-              <div class="form-row st-deliverable"><label for="st-deliverable">交付物</label><input id="st-deliverable" placeholder="可选" /></div>
-              <div class="form-row st-plan-end"><label for="st-plan-end">计划完成时间</label><input type="date" id="st-plan-end" /></div>
-              <div class="form-row st-actual-end"><label for="st-actual-end">实际完成时间</label><input type="date" id="st-actual-end" /></div>
-            </div>
-            <div class="subtask-people-row">
+            <div class="task-form-grid">
+              <div class="form-row st-matter"><label for="st-matter">任务事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
+              <div class="form-row"><label for="st-nature">任务性质</label><input id="st-nature" class="readonly-field" readonly /></div>
+              <div class="form-row"><label for="st-kind">任务类型 *</label>
+                <select id="st-kind">
+                  <option value="plan">计划描述</option>
+                  <option value="done">完成情况描述</option>
+                </select>
+              </div>
+              <div class="form-row"><label for="st-creator">创建人</label><input id="st-creator" class="readonly-field" readonly /></div>
               <div class="form-row">
-                <label>牵头责任人 *</label>
+                <label>任务牵头人 *</label>
                 <div class="ms-select" id="st-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
               </div>
               <div class="form-row">
-                <label>协同责任人</label>
+                <label>任务协同人</label>
                 <div class="ms-select" id="st-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
               </div>
+              <div class="form-row st-deliverable"><label for="st-deliverable">任务交付物</label><input id="st-deliverable" placeholder="可选" /></div>
+              <div class="form-row"><label for="st-plan-start">任务计划开始时间 *</label><input type="date" id="st-plan-start" /></div>
+              <div class="form-row st-plan-end"><label for="st-plan-end">任务计划完成时间 *</label><input type="date" id="st-plan-end" /></div>
+              <div class="form-row"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
+              <div class="form-row st-actual-end"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
-            <div class="form-row full"><label for="st-desc">完成/计划描述 *</label>
+            <div class="form-row full"><label for="st-desc">任务完成/计划描述 *</label>
               <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写完成情况或工作计划（必填）"></textarea>
             </div>
           </form>
         </section>
 
         <section class="panel" id="mod-subtask-archive">
-          <div class="section-head compact"><h2>子任务历史归档</h2></div>
+          <div class="section-head compact"><h2>项目任务明细</h2></div>
           <div class="table-wrap">
-            <table class="data-table table-solid table-archived" id="subtask-archive-table">
+            <table class="data-table table-solid" id="subtask-archive-table">
               <thead>
                 <tr>
-                  <th>系统简称</th>
-                  <th>项目名称</th>
-                  <th>事项/功能</th>
-                  <th>完成/计划描述</th>
-                  <th>交付物</th>
-                  <th>计划完成时间</th>
-                  <th>实际完成时间</th>
-                  <th>任务创建时间</th>
+                  <th>任务类型</th>
+                  <th>任务性质</th>
+                  <th>任务事项/功能</th>
                   <th>创建人</th>
-                  <th>责任人</th>
+                  <th>任务完成/计划描述</th>
+                  <th>任务交付物</th>
+                  <th>任务计划完成时间</th>
+                  <th>任务实际完成时间</th>
+                  <th>任务状态</th>
+                  <th>任务牵头人</th>
                   <th>操作</th>
                 </tr>
               </thead>
@@ -433,13 +442,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261204e" defer></script>
-  <script src="supabase-client.js?v=20261204e" defer></script>
-  <script src="data.js?v=20261204e" defer></script>
-  <script src="admin-users.js?v=20261204e" defer></script>
-  <script src="admin-api.js?v=20261204e" defer></script>
-  <script src="auth.js?v=20261204e" defer></script>
-  <script src="store.js?v=20261204e" defer></script>
-  <script src="app.js?v=20261204e" defer></script>
+  <script src="config.js?v=20261204f" defer></script>
+  <script src="supabase-client.js?v=20261204f" defer></script>
+  <script src="data.js?v=20261204f" defer></script>
+  <script src="admin-users.js?v=20261204f" defer></script>
+  <script src="admin-api.js?v=20261204f" defer></script>
+  <script src="auth.js?v=20261204f" defer></script>
+  <script src="store.js?v=20261204f" defer></script>
+  <script src="app.js?v=20261204f" defer></script>
 </body>
 </html>

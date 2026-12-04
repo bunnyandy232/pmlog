@@ -39,6 +39,10 @@ window.PMLOG = window.PMLOG || {};
       if (t.matter == null) t.matter = "";
       if (!Array.isArray(t.leadIds)) t.leadIds = [];
       if (!Array.isArray(t.collabIds)) t.collabIds = [];
+      if (t.kind !== "done") t.kind = t.kind === "plan" ? "plan" : (t.kind || "plan");
+      if (t.nature !== "assign" && t.nature !== "self") t.nature = t.nature || "";
+      if (t.planStart == null) t.planStart = t.startDate || t.createdAt || "";
+      if (t.actualStart == null) t.actualStart = "";
     });
     return p;
   }
@@ -858,6 +862,7 @@ window.PMLOG = window.PMLOG || {};
       if (!matter) throw new Error("请填写事项/功能");
       if (!desc) throw new Error("请填写完成/计划描述");
       var createdAt = (task && task.createdAt) || today();
+      var planStart = String((task && (task.planStart || task.startDate)) || createdAt).trim() || createdAt;
       var row = {
         id: uid("t"),
         matter: matter,
@@ -865,9 +870,13 @@ window.PMLOG = window.PMLOG || {};
         deliverable: (task && task.deliverable) || "",
         planEnd: (task && task.planEnd) || "",
         actualEnd: (task && task.actualEnd) || "",
-        startDate: (task && task.startDate) || createdAt,
+        planStart: planStart,
+        actualStart: (task && task.actualStart) || "",
+        startDate: planStart,
         createdAt: createdAt,
         createdBy: (task && task.createdBy) || null,
+        nature: (task && task.nature) === "assign" ? "assign" : "self",
+        kind: (task && task.kind) === "done" ? "done" : "plan",
         leadIds: Array.isArray(task && task.leadIds) ? task.leadIds.slice() : [],
         collabIds: Array.isArray(task && task.collabIds) ? task.collabIds.slice() : []
       };

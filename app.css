@@ -1226,64 +1226,85 @@ body.is-login .back-top {
 .subtask-form {
   grid-template-columns: 1fr;
 }
-.subtask-form .subtask-fields-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) 132px 132px;
-  gap: 8px 12px;
-  align-items: end;
-  min-width: 0;
+#mod-tasks.is-collapsed #subtask-form,
+#mod-tasks.is-collapsed #btn-add-subtask,
+#mod-tasks.is-collapsed #btn-cancel-subtask-edit {
+  display: none !important;
 }
-.subtask-form .subtask-fields-row .form-row {
-  margin: 0;
-  min-width: 0;
+#mod-tasks:not(.is-collapsed) #btn-open-task {
+  display: none !important;
 }
-.subtask-form .subtask-people-row {
+.subtask-form .task-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px 12px;
   min-width: 0;
   align-items: start;
 }
-.subtask-form .subtask-people-row .form-row {
+.subtask-form .task-form-grid .form-row {
   margin: 0;
   min-width: 0;
 }
-.subtask-form .subtask-people-row .ms-select-trigger {
+.subtask-form .task-form-grid .ms-select-trigger {
   min-height: 30px;
 }
-.subtask-form .st-plan-end input[type="date"],
-.subtask-form .st-actual-end input[type="date"] {
-  width: 100%;
-  min-width: 0;
-  max-width: 132px;
-  padding-left: 6px;
-  padding-right: 4px;
-}
 .subtask-form .st-matter input,
-.subtask-form .st-deliverable input {
+.subtask-form .st-deliverable input,
+.subtask-form .task-form-grid input,
+.subtask-form .task-form-grid select {
   width: 100%;
   box-sizing: border-box;
+}
+.ms-select.is-locked {
+  pointer-events: none;
+  opacity: 0.72;
 }
 .subtask-form .subtask-desc {
   min-height: 160px;
   resize: vertical;
   line-height: 1.55;
 }
-@media (max-width: 900px) {
-  .subtask-form .subtask-fields-row {
+@media (max-width: 1100px) {
+  .subtask-form .task-form-grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 720px) {
-  .subtask-form .subtask-fields-row,
-  .subtask-form .subtask-people-row {
+  .subtask-form .task-form-grid {
     grid-template-columns: 1fr;
   }
-  .subtask-form .st-plan-end input[type="date"],
-  .subtask-form .st-actual-end input[type="date"] {
-    max-width: none;
-  }
 }
+#subtask-archive-table .col-task-kind {
+  white-space: nowrap;
+  font-weight: 700;
+}
+#subtask-archive-table tr.task-kind-plan .col-task-kind {
+  color: var(--amber);
+}
+#subtask-archive-table tr.task-kind-done .col-task-kind {
+  color: var(--teal);
+}
+#subtask-archive-table tr.task-kind-plan {
+  background: rgba(226, 176, 92, 0.06);
+}
+#subtask-archive-table tr.task-kind-done {
+  background: rgba(71, 184, 187, 0.08);
+}
+.task-assign-mark {
+  font-weight: 800;
+  color: var(--rose);
+}
+.task-status-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 8px;
+  line-height: 1.6;
+}
+.task-status-todo { background: var(--disabled-bg); color: var(--muted); }
+.task-status-doing { background: rgba(226, 176, 92, 0.22); color: var(--amber); }
+.task-status-done { background: var(--teal-soft); color: var(--tag-ink); }
 #subtask-archive-table .task-desc-cell {
   max-width: 360px;
   vertical-align: top;

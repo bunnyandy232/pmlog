@@ -1235,8 +1235,11 @@
           matter: matter,
           progressDesc: progressDesc,
           planEnd: planEnd,
+          planStart: planEnd || "",
           deliverable: deliverable,
           createdBy: actor && actor.id,
+          nature: (actor && (actor.role === "leader" || actor.role === "admin" || actor.username === "admin001")) ? "assign" : "self",
+          kind: "plan",
           leadIds: leadIds.slice(),
           collabIds: (collab.ids || []).slice()
         };
@@ -1760,6 +1763,58 @@
     }
 
     var editingSubtaskId = null;
+    var taskFormRestricted = false;
+    function todayYmd() {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+    function currentTaskNature() {
+      return isLeader ? "assign" : "self";
+    }
+    function natureLabel(v) {
+      return v === "assign" ? "分派" : "自建";
+    }
+    function kindLabel(v) {
+      return v === "done" ? "完成情况描述" : "计划描述";
+    }
+    function inferTaskNature(t) {
+      if (!t) return currentTaskNature();
+      if (t.nature === "assign" || t.nature === "self") return t.nature;
+      var u = t.createdBy ? PMLOG.userById(t.createdBy) : null;
+      if (u && (u.role === "leader" || u.role === "admin" || u.username === "admin001")) return "assign";
+      return "self";
+    }
+    function taskStatusOf(t) {
+      if (t && String(t.actualEnd || "").trim()) return { key: "done", text: "已完成" };
+      if (t && String(t.actualStart || "").trim()) return { key: "doing", text: "进行中" };
+      return { key: "todo", text: "未开始" };
+    }
+    function isAssignTask(t) {
+      return inferTaskNature(t) === "assign";
+    }
+    function canDeleteTask(t) {
+      if (!t) return false;
+      if (t.createdBy && t.createdBy === me.id) return true;
+      if (!t.createdBy && isLeader && isAssignTask(t)) return true;
+      return false;
+    }
+    function setTaskPanelCollapsed(collapsed) {
+      var panel = document.getElementById("mod-tasks");
+      if (panel) panel.classList.toggle("is-collapsed", !!collapsed);
+    }
+    function setTaskLeaderFieldsLocked(locked) {
+      taskFormRestricted = !!locked;
+      ["st-matter", "st-kind", "st-plan-start", "st-plan-end"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = !!locked;
+        el.classList.toggle("readonly-field", !!locked);
+      });
+      ["st-leads", "st-collabs"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.toggle("is-locked", !!locked);
+      });
+    }
     function defaultSubtaskPeople(task) {
       var p = currentDetailId ? PMLOG.Store.byId(currentDetailId) : null;
       var leadIds;
@@ -1777,44 +1832,68 @@
     function readSubtaskPeopleOrAlert() {
       var leadIds = readMsIds(document.getElementById("st-leads"));
       if (!leadIds.length) {
-        alert("请至少选择一位牵头责任人");
+        alert("请至少选择一位任务牵头人");
         return null;
       }
       var collabIds = readMsIds(document.getElementById("st-collabs"));
       if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
-        alert("协同责任人不能与牵头责任人重叠");
+        alert("任务协同人不能与任务牵头人重叠");
         return null;
       }
       return { leadIds: leadIds, collabIds: collabIds };
     }
+    function syncOpenTaskButton() {
+      var btn = document.getElementById("btn-open-task");
+      if (btn) btn.textContent = isLeader ? "分派任务" : "自建任务";
+    }
     function clearSubtaskForm() {
       editingSubtaskId = null;
+      taskFormRestricted = false;
       document.getElementById("st-matter").value = "";
       document.getElementById("st-desc").value = "";
+      document.getElementById("st-kind").value = "plan";
+      document.getElementById("st-nature").value = natureLabel(currentTaskNature());
+      document.getElementById("st-creator").value = userName(me.id);
+      document.getElementById("st-plan-start").value = todayYmd();
       document.getElementById("st-plan-end").value = "";
       document.getElementById("st-deliverable").value = "";
-      var ae = document.getElementById("st-actual-end");
-      if (ae) ae.value = "";
+      document.getElementById("st-actual-start").value = "";
+      document.getElementById("st-actual-end").value = "";
       defaultSubtaskPeople(null);
+      setTaskLeaderFieldsLocked(false);
       var addBtn = document.getElementById("btn-add-subtask");
-      if (addBtn) addBtn.textContent = "添加";
-      var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
-      if (cancelEdit) cancelEdit.classList.add("hidden");
+      if (addBtn) addBtn.textContent = "保存";
+    }
+    function collapseTaskForm() {
+      clearSubtaskForm();
+      setTaskPanelCollapsed(true);
+    }
+    function openNewTaskForm() {
+      clearSubtaskForm();
+      setTaskPanelCollapsed(false);
+      var panel = document.getElementById("mod-tasks");
+      if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     function beginEditSubtask(task) {
       if (!task) return;
       editingSubtaskId = task.id;
+      var nature = inferTaskNature(task);
+      var restricted = !isLeader && nature === "assign";
       document.getElementById("st-matter").value = task.matter || "";
       document.getElementById("st-desc").value = task.progressDesc || "";
+      document.getElementById("st-kind").value = task.kind === "done" ? "done" : "plan";
+      document.getElementById("st-nature").value = natureLabel(nature);
+      document.getElementById("st-creator").value = task.createdBy ? userName(task.createdBy) : userName(me.id);
+      document.getElementById("st-plan-start").value = task.planStart || task.startDate || task.createdAt || "";
       document.getElementById("st-plan-end").value = task.planEnd || "";
       document.getElementById("st-deliverable").value = task.deliverable || "";
-      var ae = document.getElementById("st-actual-end");
-      if (ae) ae.value = task.actualEnd || "";
+      document.getElementById("st-actual-start").value = task.actualStart || "";
+      document.getElementById("st-actual-end").value = task.actualEnd || "";
       defaultSubtaskPeople(task);
+      setTaskLeaderFieldsLocked(restricted);
+      setTaskPanelCollapsed(false);
       var addBtn = document.getElementById("btn-add-subtask");
       if (addBtn) addBtn.textContent = "保存修改";
-      var cancelEdit = document.getElementById("btn-cancel-subtask-edit");
-      if (cancelEdit) cancelEdit.classList.remove("hidden");
       var panel = document.getElementById("mod-tasks");
       if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -1824,24 +1903,34 @@
       if (!tb) return;
       var rows = tasksNewestFirst(visibleTasksOnProject(p));
       if (!rows.length) {
-        tb.innerHTML = "<tr><td colspan=\"11\" class=\"empty-cell\">暂无子任务归档</td></tr>";
+        tb.innerHTML = "<tr><td colspan=\"11\" class=\"empty-cell\">暂无任务明细</td></tr>";
         return;
       }
       tb.innerHTML = rows.map(function (t) {
-        return "<tr data-tid=\"" + escapeHtml(t.id) + "\">" +
-          "<td>" + dash(p.systemShort) + "</td>" +
-          "<td>" + dash(p.name) + "</td>" +
-          "<td>" + dash(t.matter) + "</td>" +
+        var nature = inferTaskNature(t);
+        var kind = t.kind === "done" ? "done" : "plan";
+        var status = taskStatusOf(t);
+        var assign = nature === "assign";
+        var mark = assign ? " task-assign-mark" : "";
+        var leadIds = (t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
+        var leadText = leadIds.map(userName).filter(Boolean).join("、") || "—";
+        var delBtn = canDeleteTask(t)
+          ? "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-del=\"" + escapeHtml(t.id) + "\">删除</button>"
+          : "";
+        return "<tr data-tid=\"" + escapeHtml(t.id) + "\" class=\"task-kind-" + kind + "\">" +
+          "<td class=\"col-task-kind\">" + escapeHtml(kindLabel(kind)) + "</td>" +
+          "<td>" + escapeHtml(natureLabel(nature)) + "</td>" +
+          "<td class=\"" + mark.trim() + "\">" + dash(t.matter) + "</td>" +
+          "<td class=\"" + mark.trim() + "\">" + dash(t.createdBy ? userName(t.createdBy) : "") + "</td>" +
           "<td class=\"task-desc-cell\">" + (t.progressDesc ? "<div class=\"task-desc-view\">" + escapeHtml(t.progressDesc) + "</div>" : "—") + "</td>" +
           "<td>" + dash(t.deliverable) + "</td>" +
           "<td>" + dash(t.planEnd) + "</td>" +
           "<td>" + dash(t.actualEnd) + "</td>" +
-          "<td>" + dash(t.createdAt) + "</td>" +
-          "<td>" + dash(t.createdBy ? userName(t.createdBy) : "") + "</td>" +
-          "<td>" + assigneeView(p, t) + "</td>" +
+          "<td><span class=\"task-status-pill task-status-" + status.key + "\">" + escapeHtml(status.text) + "</span></td>" +
+          "<td>" + escapeHtml(leadText) + "</td>" +
           "<td class=\"archive-actions\">" +
-          "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-edit=\"" + escapeHtml(t.id) + "\">编辑</button>" +
-          "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-del=\"" + escapeHtml(t.id) + "\">删除</button>" +
+          "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-edit=\"" + escapeHtml(t.id) + "\">完成情况编辑</button>" +
+          delBtn +
           "</td></tr>";
       }).join("");
     }
@@ -1853,7 +1942,8 @@
       fillBasicView(p);
       fillBasicForm(p);
       setBasicMode(basicEditMode);
-      clearSubtaskForm();
+      syncOpenTaskButton();
+      collapseTaskForm();
       renderSubtaskArchive(p);
     }
 
@@ -1919,43 +2009,74 @@
       if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
     };
 
+    syncOpenTaskButton();
+    var btnOpenTask = document.getElementById("btn-open-task");
+    if (btnOpenTask) {
+      btnOpenTask.onclick = function () {
+        if (!currentDetailId) return;
+        openNewTaskForm();
+      };
+    }
     document.getElementById("btn-add-subtask").onclick = function () {
       if (!currentDetailId) return;
-      var matter = document.getElementById("st-matter").value;
-      var progressDesc = document.getElementById("st-desc").value;
-      var planEnd = document.getElementById("st-plan-end").value;
-      var actualEnd = (document.getElementById("st-actual-end") || {}).value || "";
+      var progressDesc = String(document.getElementById("st-desc").value || "").trim();
       var deliverable = document.getElementById("st-deliverable").value;
-      var people = readSubtaskPeopleOrAlert();
-      if (!people) return;
+      var actualStart = (document.getElementById("st-actual-start") || {}).value || "";
+      var actualEnd = (document.getElementById("st-actual-end") || {}).value || "";
+      if (!progressDesc) return alert("请填写任务完成/计划描述");
       try {
-        if (editingSubtaskId) {
-          var matterTrim = String(matter || "").trim();
-          var descTrim = String(progressDesc || "").trim();
-          if (!matterTrim) return alert("请填写事项/功能");
-          if (!descTrim) return alert("请填写完成/计划描述");
+        if (editingSubtaskId && taskFormRestricted) {
           PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {
-            matter: matterTrim,
-            progressDesc: descTrim,
-            planEnd: planEnd || "",
+            progressDesc: progressDesc,
+            actualStart: actualStart,
             actualEnd: actualEnd || "",
-            deliverable: deliverable || "",
-            leadIds: people.leadIds,
-            collabIds: people.collabIds
+            deliverable: deliverable || ""
           });
         } else {
-          PMLOG.Store.addSubtaskAndArchive(currentDetailId, {
-            matter: matter,
-            progressDesc: progressDesc,
-            planEnd: planEnd,
-            actualEnd: actualEnd,
-            deliverable: deliverable,
-            createdBy: me.id,
-            leadIds: people.leadIds,
-            collabIds: people.collabIds
-          });
+          var matterTrim = String(document.getElementById("st-matter").value || "").trim();
+          var planStart = String(document.getElementById("st-plan-start").value || "").trim();
+          var planEnd = String(document.getElementById("st-plan-end").value || "").trim();
+          var kind = document.getElementById("st-kind").value === "done" ? "done" : "plan";
+          if (!matterTrim) return alert("请填写任务事项/功能");
+          if (!planStart) return alert("请填写任务计划开始时间");
+          if (!planEnd) return alert("请填写任务计划完成时间");
+          var people = readSubtaskPeopleOrAlert();
+          if (!people) return;
+          if (editingSubtaskId) {
+            var exist = ((PMLOG.Store.byId(currentDetailId) || {}).tasks || []).find(function (x) {
+              return x.id === editingSubtaskId;
+            });
+            PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {
+              matter: matterTrim,
+              progressDesc: progressDesc,
+              planStart: planStart,
+              startDate: planStart,
+              planEnd: planEnd,
+              actualStart: actualStart,
+              actualEnd: actualEnd || "",
+              deliverable: deliverable || "",
+              kind: kind,
+              nature: exist ? inferTaskNature(exist) : currentTaskNature(),
+              leadIds: people.leadIds,
+              collabIds: people.collabIds
+            });
+          } else {
+            PMLOG.Store.addSubtaskAndArchive(currentDetailId, {
+              matter: matterTrim,
+              progressDesc: progressDesc,
+              planStart: planStart,
+              planEnd: planEnd,
+              actualStart: actualStart,
+              actualEnd: actualEnd,
+              deliverable: deliverable,
+              kind: kind,
+              nature: currentTaskNature(),
+              createdBy: me.id,
+              leadIds: people.leadIds,
+              collabIds: people.collabIds
+            });
+          }
         }
-        clearSubtaskForm();
         fillDetail(PMLOG.Store.byId(currentDetailId));
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
       } catch (err) {
@@ -1965,7 +2086,7 @@
     var btnCancelSubtaskEdit = document.getElementById("btn-cancel-subtask-edit");
     if (btnCancelSubtaskEdit) {
       btnCancelSubtaskEdit.onclick = function () {
-        clearSubtaskForm();
+        collapseTaskForm();
       };
     }
     var archiveBody = document.getElementById("subtask-archive-tbody");
@@ -1985,9 +2106,10 @@
           return;
         }
         if (delBtn) {
-          if (!(await confirmDialog("确认删除子任务「" + (task.matter || "未命名") + "」？"))) return;
+          if (!canDeleteTask(task)) return;
+          if (!(await confirmDialog("确认删除任务「" + (task.matter || "未命名") + "」？"))) return;
           PMLOG.Store.removeTask(currentDetailId, tid);
-          if (editingSubtaskId === tid) clearSubtaskForm();
+          if (editingSubtaskId === tid) collapseTaskForm();
           fillDetail(PMLOG.Store.byId(currentDetailId));
           if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
         }
