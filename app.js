@@ -24,19 +24,17 @@
   var viewApp = document.getElementById("view-app");
   var bootSplash = document.getElementById("boot-splash");
   var hashRouteHandler = null;
-  var cloud = !!(PMLOG.hasCloud && PMLOG.hasCloud());
   var loginLead = document.getElementById("login-lead");
   var loginPath = document.getElementById("login-path");
-  if (cloud) {
-    if (loginLead) {
-      loginLead.innerHTML = "技术部门工作日志与项目管理。账号由管理员分配。<br />管理员 <code>admin001</code> · 领导 <code>wr</code> · 员工 <code>lzy</code>";
-    }
-    if (loginPath) loginPath.textContent = "已连接 Supabase · 项目数据在线同步";
-  } else {
-    if (loginLead) {
-      loginLead.innerHTML = "本地演示环境 · 不连接云端<br />管理员 <code>admin001</code> / <code>xxjs@zyzq</code> · 领导 <code>wr</code> · 员工 <code>lzy</code> · 密码 <code>Pmlog@123</code>";
-    }
-    if (loginPath) loginPath.textContent = "数据保存在本机浏览器 localStorage";
+  if (loginLead) {
+    loginLead.textContent = "";
+    loginLead.hidden = true;
+    loginLead.classList.add("hidden");
+  }
+  if (loginPath) {
+    loginPath.textContent = "";
+    loginPath.hidden = true;
+    loginPath.classList.add("hidden");
   }
 
   function hideBootSplash() {

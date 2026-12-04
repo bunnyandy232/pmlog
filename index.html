@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261201u" />
+  <link rel="stylesheet" href="app.css?v=20261204a" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -33,7 +33,7 @@
         <div class="brand">PM<span>Log</span></div>
         <span class="brand-sub">云端试运行测试环境</span>
       </div>
-      <p class="lead" id="login-lead">技术部门工作日志与项目管理。账号由管理员分配。</p>
+      <p class="lead hidden" id="login-lead" hidden></p>
       <div class="theme-picker login-theme">
         <label for="theme-select-login">主题</label>
         <select id="theme-select-login" class="theme-select" aria-label="主题颜色">
@@ -49,7 +49,7 @@
         <p class="form-error hidden" id="login-error"></p>
         <button type="submit" id="login-submit" class="btn btn-primary btn-login" disabled aria-busy="true">加载中…</button>
       </form>
-      <p class="path" id="login-path">数据保存在本机浏览器 localStorage</p>
+      <p class="path hidden" id="login-path" hidden></p>
     </div>
   </div>
 
@@ -415,13 +415,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261201u" defer></script>
-  <script src="supabase-client.js?v=20261201u" defer></script>
-  <script src="data.js?v=20261201u" defer></script>
-  <script src="admin-users.js?v=20261201u" defer></script>
-  <script src="admin-api.js?v=20261201u" defer></script>
-  <script src="auth.js?v=20261201u" defer></script>
-  <script src="store.js?v=20261201u" defer></script>
-  <script src="app.js?v=20261201u" defer></script>
+  <script src="config.js?v=20261204a" defer></script>
+  <script src="supabase-client.js?v=20261204a" defer></script>
+  <script src="data.js?v=20261204a" defer></script>
+  <script src="admin-users.js?v=20261204a" defer></script>
+  <script src="admin-api.js?v=20261204a" defer></script>
+  <script src="auth.js?v=20261204a" defer></script>
+  <script src="store.js?v=20261204a" defer></script>
+  <script src="app.js?v=20261204a" defer></script>
 </body>
 </html>
