@@ -1264,6 +1264,7 @@ body.is-login .back-top {
   resize: vertical;
   line-height: 1.55;
 }
+.subtask-form .st-actual-fields.hidden { display: none !important; }
 @media (max-width: 1100px) {
   .subtask-form .task-form-grid {
     grid-template-columns: 1fr 1fr;
@@ -1302,8 +1303,8 @@ body.is-login .back-top {
   padding: 1px 8px;
   line-height: 1.6;
 }
-.task-status-todo { background: var(--disabled-bg); color: var(--muted); }
 .task-status-doing { background: rgba(226, 176, 92, 0.22); color: var(--amber); }
+.task-status-overdue { background: rgba(242, 139, 144, 0.22); color: var(--rose); }
 .task-status-done { background: var(--teal-soft); color: var(--tag-ink); }
 #subtask-archive-table .task-desc-cell {
   max-width: 360px;

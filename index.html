@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261204f" />
+  <link rel="stylesheet" href="app.css?v=20261204g" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -336,12 +336,6 @@
             <div class="task-form-grid">
               <div class="form-row st-matter"><label for="st-matter">任务事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
               <div class="form-row"><label for="st-nature">任务性质</label><input id="st-nature" class="readonly-field" readonly /></div>
-              <div class="form-row"><label for="st-kind">任务类型 *</label>
-                <select id="st-kind">
-                  <option value="plan">计划描述</option>
-                  <option value="done">完成情况描述</option>
-                </select>
-              </div>
               <div class="form-row"><label for="st-creator">创建人</label><input id="st-creator" class="readonly-field" readonly /></div>
               <div class="form-row">
                 <label>任务牵头人 *</label>
@@ -354,11 +348,11 @@
               <div class="form-row st-deliverable"><label for="st-deliverable">任务交付物</label><input id="st-deliverable" placeholder="可选" /></div>
               <div class="form-row"><label for="st-plan-start">任务计划开始时间 *</label><input type="date" id="st-plan-start" /></div>
               <div class="form-row st-plan-end"><label for="st-plan-end">任务计划完成时间 *</label><input type="date" id="st-plan-end" /></div>
-              <div class="form-row"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
-              <div class="form-row st-actual-end"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
+              <div class="form-row st-actual-fields"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
+              <div class="form-row st-actual-end st-actual-fields"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
-            <div class="form-row full"><label for="st-desc">任务完成/计划描述 *</label>
-              <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写完成情况或工作计划（必填）"></textarea>
+            <div class="form-row full"><label for="st-desc" id="st-desc-label">计划描述 *</label>
+              <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写工作计划（必填）"></textarea>
             </div>
           </form>
         </section>
@@ -442,13 +436,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261204f" defer></script>
-  <script src="supabase-client.js?v=20261204f" defer></script>
-  <script src="data.js?v=20261204f" defer></script>
-  <script src="admin-users.js?v=20261204f" defer></script>
-  <script src="admin-api.js?v=20261204f" defer></script>
-  <script src="auth.js?v=20261204f" defer></script>
-  <script src="store.js?v=20261204f" defer></script>
-  <script src="app.js?v=20261204f" defer></script>
+  <script src="config.js?v=20261204g" defer></script>
+  <script src="supabase-client.js?v=20261204g" defer></script>
+  <script src="data.js?v=20261204g" defer></script>
+  <script src="admin-users.js?v=20261204g" defer></script>
+  <script src="admin-api.js?v=20261204g" defer></script>
+  <script src="auth.js?v=20261204g" defer></script>
+  <script src="store.js?v=20261204g" defer></script>
+  <script src="app.js?v=20261204g" defer></script>
 </body>
 </html>

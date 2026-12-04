@@ -43,6 +43,8 @@ window.PMLOG = window.PMLOG || {};
       if (t.nature !== "assign" && t.nature !== "self") t.nature = t.nature || "";
       if (t.planStart == null) t.planStart = t.startDate || t.createdAt || "";
       if (t.actualStart == null) t.actualStart = "";
+      if (!t.pairId) t.pairId = "";
+      t.completed = !!t.completed;
     });
     return p;
   }
@@ -863,25 +865,50 @@ window.PMLOG = window.PMLOG || {};
       if (!desc) throw new Error("请填写完成/计划描述");
       var createdAt = (task && task.createdAt) || today();
       var planStart = String((task && (task.planStart || task.startDate)) || createdAt).trim() || createdAt;
+      var pairId = (task && task.pairId) || uid("pair");
+      var leadIds = Array.isArray(task && task.leadIds) ? task.leadIds.slice() : [];
+      var collabIds = Array.isArray(task && task.collabIds) ? task.collabIds.slice() : [];
       var row = {
         id: uid("t"),
+        pairId: pairId,
         matter: matter,
         progressDesc: desc,
         deliverable: (task && task.deliverable) || "",
         planEnd: (task && task.planEnd) || "",
-        actualEnd: (task && task.actualEnd) || "",
+        actualEnd: "",
         planStart: planStart,
-        actualStart: (task && task.actualStart) || "",
+        actualStart: "",
         startDate: planStart,
         createdAt: createdAt,
         createdBy: (task && task.createdBy) || null,
         nature: (task && task.nature) === "assign" ? "assign" : "self",
-        kind: (task && task.kind) === "done" ? "done" : "plan",
-        leadIds: Array.isArray(task && task.leadIds) ? task.leadIds.slice() : [],
-        collabIds: Array.isArray(task && task.collabIds) ? task.collabIds.slice() : []
+        kind: "plan",
+        completed: false,
+        leadIds: leadIds,
+        collabIds: collabIds
+      };
+      var twin = {
+        id: uid("t"),
+        pairId: pairId,
+        matter: matter,
+        progressDesc: "",
+        deliverable: (task && task.deliverable) || "",
+        planEnd: row.planEnd,
+        actualEnd: "",
+        planStart: planStart,
+        actualStart: "",
+        startDate: planStart,
+        createdAt: createdAt,
+        createdBy: row.createdBy,
+        nature: row.nature,
+        kind: "done",
+        completed: false,
+        leadIds: leadIds.slice(),
+        collabIds: collabIds.slice()
       };
       p.tasks = p.tasks || [];
       p.tasks.push(row);
+      p.tasks.push(twin);
       touchProject(p);
       if (!opts.skipSave) this.save();
       return row;
@@ -893,6 +920,36 @@ window.PMLOG = window.PMLOG || {};
       var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
       if (!t) throw new Error("任务不存在");
       Object.assign(t, patch);
+      if (t.pairId) {
+        (p.tasks || []).forEach(function (x) {
+          if (!x || x.id === t.id || x.pairId !== t.pairId) return;
+          x.matter = t.matter;
+          x.nature = t.nature;
+          x.leadIds = (t.leadIds || []).slice();
+          x.collabIds = (t.collabIds || []).slice();
+          x.planStart = t.planStart;
+          x.planEnd = t.planEnd;
+          x.startDate = t.startDate;
+          x.deliverable = t.deliverable;
+        });
+      }
+      touchProject(p);
+      this.save();
+      return t;
+    },
+
+    completeTask: function (projectId, taskId) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
+      if (!t) throw new Error("任务不存在");
+      var now = today();
+      (p.tasks || []).forEach(function (x) {
+        if (!x) return;
+        if (x.id !== t.id && !(t.pairId && x.pairId === t.pairId)) return;
+        x.completed = true;
+        if (!String(x.actualEnd || "").trim()) x.actualEnd = now;
+      });
       touchProject(p);
       this.save();
       return t;
@@ -901,7 +958,14 @@ window.PMLOG = window.PMLOG || {};
     removeTask: function (projectId, taskId) {
       var p = this.byId(projectId);
       if (!p) return;
-      p.tasks = (p.tasks || []).filter(function (x) { return x.id !== taskId; });
+      var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
+      var pairId = t && t.pairId;
+      p.tasks = (p.tasks || []).filter(function (x) {
+        if (!x) return false;
+        if (x.id === taskId) return false;
+        if (pairId && x.pairId === pairId) return false;
+        return true;
+      });
       touchProject(p);
       this.save();
     },
