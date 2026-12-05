@@ -396,7 +396,18 @@ a.brand-inline:visited span {
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* 员工筛选：按条线紧凑排布 */
+/* 员工筛选：按条线紧凑排布；默认折叠以节省首页空间 */
+#mod-filter.is-collapsed #roster-grid,
+#mod-filter.is-collapsed #filter-hint,
+#mod-filter.is-collapsed #filter-actions {
+  display: none !important;
+}
+#mod-filter .section-head .form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .roster-by-line { display: flex; flex-direction: column; gap: 6px; }
 .line-group {
   display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;
@@ -803,6 +814,11 @@ a.brand-inline:visited span {
   max-width: 100%;
 }
 .new-project-form .form-row.full { grid-column: 1 / -1; }
+.new-project-form textarea {
+  width: 100%; box-sizing: border-box; min-height: 88px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  font: inherit; font-size: 12.5px; font-weight: 400; background: var(--input-bg); color: var(--ink);
+}
 .new-project-form .form-row {
   min-width: 0;
 }

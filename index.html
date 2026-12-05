@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261204h" />
+  <link rel="stylesheet" href="app.css?v=20261205a" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -177,12 +177,15 @@
       </main>
 
       <main id="view-home" class="page">
-        <section class="panel panel-compact" id="mod-filter">
+        <section class="panel panel-compact is-collapsed" id="mod-filter">
           <div class="section-head compact">
             <h2>员工筛选</h2>
-            <div class="form-actions" id="filter-actions">
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-clear">清空（全员）</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-all">全选</button>
+            <div class="form-actions">
+              <div class="form-actions" id="filter-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-clear">清空（全员）</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-all">全选</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-filter-toggle" aria-expanded="false">展开筛选</button>
             </div>
           </div>
           <p class="hint tight" id="filter-hint"></p>
@@ -211,7 +214,7 @@
                 <span class="kpi-label">团队成员</span>
                 <strong class="kpi-num" id="kpi-team">0</strong>
               </div>
-              <div class="muted">中心主管+财富+自营资管+中后台+风控合规+数据/开发/运维</div>
+              <div class="muted">中心主管+财富+自营资管+中后台+风控合规</div>
             </div>
           </div>
         </section>
@@ -245,12 +248,12 @@
               <thead>
                 <tr>
                   <th>序号</th>
-                  <th>系统简称</th>
                   <th>项目类别</th>
-                  <th>项目名称</th>
-                  <th>责任人</th>
                   <th>任务事项/功能</th>
                   <th>计划完成时间</th>
+                  <th>任务牵头人</th>
+                  <th>系统简称</th>
+                  <th>项目名称</th>
                 </tr>
               </thead>
               <tbody id="project-tbody"></tbody>
@@ -287,11 +290,17 @@
             <div class="info-item"><span class="k">项目名称</span><span class="v" id="v-name">—</span></div>
             <div class="info-item"><span class="k">创建人</span><span class="v" id="v-creator">—</span></div>
             <div class="info-item"><span class="k">创建时间</span><span class="v" id="v-created">—</span></div>
-            <div class="info-item"><span class="k">牵头责任人</span><span class="v" id="v-leads">—</span></div>
-            <div class="info-item"><span class="k">协同责任人</span><span class="v" id="v-collabs">—</span></div>
+            <div class="info-item"><span class="k">项目牵头人</span><span class="v" id="v-leads">—</span></div>
+            <div class="info-item"><span class="k">项目协同人</span><span class="v" id="v-collabs">—</span></div>
             <div class="info-item"><span class="k">系统管理部门</span><span class="v" id="v-sys-dept">—</span></div>
             <div class="info-item"><span class="k">系统供应商</span><span class="v" id="v-vendor">—</span></div>
             <div class="info-item"><span class="k">运维人员主岗</span><span class="v" id="v-ops-owner">—</span></div>
+            <div class="info-item"><span class="k">项目计划开始时间</span><span class="v" id="v-plan-start">—</span></div>
+            <div class="info-item"><span class="k">项目计划完成时间</span><span class="v" id="v-plan-end">—</span></div>
+            <div class="info-item"><span class="k">项目实际开始时间</span><span class="v" id="v-actual-start">—</span></div>
+            <div class="info-item"><span class="k">项目实际完成时间</span><span class="v" id="v-actual-end">—</span></div>
+            <div class="info-item span-all func-desc-item"><span class="k">项目描述</span><span class="v" id="v-project-desc">—</span></div>
+            <div class="info-item span-all func-desc-item"><span class="k">项目风险</span><span class="v" id="v-project-risk">—</span></div>
           </div>
           <form id="basic-form" class="pf-grid dense pf-grid-basic hidden">
             <div class="form-row"><label for="d-category">项目类别</label><select id="d-category" required></select></div>
@@ -304,11 +313,11 @@
             <div class="form-row"><label>创建人</label><input id="d-creator" readonly class="readonly-field" /></div>
             <div class="form-row"><label>创建时间</label><input id="d-created" readonly class="readonly-field" /></div>
             <div class="form-row">
-              <label>牵头责任人</label>
+              <label>项目牵头人</label>
               <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
             </div>
             <div class="form-row">
-              <label>协同责任人</label>
+              <label>项目协同人</label>
               <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
             </div>
             <div class="form-row">
@@ -320,6 +329,16 @@
               <div class="ms-select" id="d-vendor" data-placeholder="请选择供应商（可搜索）"></div>
             </div>
             <div class="form-row"><label for="d-ops-owner">运维人员主岗</label><input id="d-ops-owner" /></div>
+            <div class="form-row"><label for="d-plan-start">项目计划开始时间</label><input type="date" id="d-plan-start" /></div>
+            <div class="form-row"><label for="d-plan-end">项目计划完成时间</label><input type="date" id="d-plan-end" /></div>
+            <div class="form-row"><label for="d-actual-start">项目实际开始时间</label><input type="date" id="d-actual-start" /></div>
+            <div class="form-row"><label for="d-actual-end">项目实际完成时间</label><input type="date" id="d-actual-end" /></div>
+            <div class="form-row full func-desc-row"><label for="d-project-desc">项目描述</label>
+              <textarea id="d-project-desc" rows="4" placeholder="可选"></textarea>
+            </div>
+            <div class="form-row full func-desc-row"><label for="d-project-risk">项目风险</label>
+              <textarea id="d-project-risk" rows="4" placeholder="可选"></textarea>
+            </div>
           </form>
         </section>
 
@@ -405,11 +424,11 @@
             <div class="form-row"><label for="n-category">项目类别 *</label><select id="n-category" required></select></div>
             <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
             <div class="form-row">
-              <label>牵头责任人 *</label>
+              <label>项目牵头人 *</label>
               <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可搜索）"></div>
             </div>
             <div class="form-row">
-              <label>协同责任人</label>
+              <label>项目协同人</label>
               <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协同（可搜索）" data-select-all="1"></div>
             </div>
             <div class="form-row">
@@ -421,6 +440,16 @@
               <div class="ms-select" id="n-vendor" data-placeholder="请选择供应商（可搜索）"></div>
             </div>
             <div class="form-row"><label for="n-ops-owner">运维人员主岗</label><input id="n-ops-owner" /></div>
+            <div class="form-row"><label for="n-plan-start">项目计划开始时间</label><input type="date" id="n-plan-start" /></div>
+            <div class="form-row"><label for="n-plan-end">项目计划完成时间</label><input type="date" id="n-plan-end" /></div>
+            <div class="form-row"><label for="n-actual-start">项目实际开始时间</label><input type="date" id="n-actual-start" /></div>
+            <div class="form-row"><label for="n-actual-end">项目实际完成时间</label><input type="date" id="n-actual-end" /></div>
+            <div class="form-row full"><label for="n-project-desc">项目描述</label>
+              <textarea id="n-project-desc" rows="4" placeholder="可选"></textarea>
+            </div>
+            <div class="form-row full"><label for="n-project-risk">项目风险</label>
+              <textarea id="n-project-risk" rows="4" placeholder="可选"></textarea>
+            </div>
             <div class="form-actions full">
               <button type="submit" class="btn btn-primary btn-sm">保存项目</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-new">取消</button>
@@ -436,13 +465,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261204h" defer></script>
-  <script src="supabase-client.js?v=20261204h" defer></script>
-  <script src="data.js?v=20261204h" defer></script>
-  <script src="admin-users.js?v=20261204h" defer></script>
-  <script src="admin-api.js?v=20261204h" defer></script>
-  <script src="auth.js?v=20261204h" defer></script>
-  <script src="store.js?v=20261204h" defer></script>
-  <script src="app.js?v=20261204h" defer></script>
+  <script src="config.js?v=20261205a" defer></script>
+  <script src="supabase-client.js?v=20261205a" defer></script>
+  <script src="data.js?v=20261205a" defer></script>
+  <script src="admin-users.js?v=20261205a" defer></script>
+  <script src="admin-api.js?v=20261205a" defer></script>
+  <script src="auth.js?v=20261205a" defer></script>
+  <script src="store.js?v=20261205a" defer></script>
+  <script src="app.js?v=20261205a" defer></script>
 </body>
 </html>

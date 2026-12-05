@@ -27,6 +27,12 @@ window.PMLOG = window.PMLOG || {};
     if (!p.inbox || typeof p.inbox !== "object") p.inbox = {};
     if (!Array.isArray(p.leadIds)) p.leadIds = [];
     if (!Array.isArray(p.collabIds)) p.collabIds = [];
+    if (p.planStart == null) p.planStart = p.start || "";
+    if (p.planEnd == null) p.planEnd = p.end || "";
+    if (p.actualStart == null) p.actualStart = "";
+    if (p.actualEnd == null) p.actualEnd = "";
+    if (p.projectDesc == null) p.projectDesc = "";
+    if (p.projectRisk == null) p.projectRisk = "";
     if (p.updatedAt == null || isNaN(Number(p.updatedAt))) p.updatedAt = 0;
     else p.updatedAt = Number(p.updatedAt);
     (p.tasks || []).forEach(function (t) {
@@ -746,9 +752,15 @@ window.PMLOG = window.PMLOG || {};
         deliverable: payload.deliverable || "",
         targetDesc: payload.targetDesc || "",
         createdAt: payload.createdAt || now,
-        start: payload.start || "",
-        end: payload.end || "",
+        start: payload.planStart || payload.start || "",
+        end: payload.planEnd || payload.end || "",
         actualDev: payload.actualDev || "",
+        planStart: payload.planStart || payload.start || "",
+        planEnd: payload.planEnd || payload.end || "",
+        actualStart: payload.actualStart || "",
+        actualEnd: payload.actualEnd || "",
+        projectDesc: payload.projectDesc || "",
+        projectRisk: payload.projectRisk || "",
         leadIds: (payload.leadIds || []).slice(),
         collabIds: (payload.collabIds || []).slice(),
         vendor: payload.vendor || "",
@@ -802,7 +814,7 @@ window.PMLOG = window.PMLOG || {};
         } else {
           mergedIntoExisting += 1;
           // 用导入行补齐空字段（不覆盖已有非空值）
-          ["vendor", "opsOwner", "sysDept", "reqDept"].forEach(function (field) {
+          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk"].forEach(function (field) {
             if (!p[field] && payload[field]) p[field] = payload[field];
           });
           function mergeIds(field) {

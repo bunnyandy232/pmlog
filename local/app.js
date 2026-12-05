@@ -130,6 +130,10 @@
     var adminUsers = [];
 
     var LINE_ORDER = PMLOG.LINE_ORDER || ["中心主管", "财富条线", "自营资管条线", "中后台", "风控合规"];
+    var HIDDEN_LINES = ["数据管理中心", "软件开发中心", "运维保障中心"];
+    function isHiddenLine(line) {
+      return HIDDEN_LINES.indexOf(String(line || "")) >= 0;
+    }
 
     function pad(n) { return String(n).padStart(2, "0"); }
     function nowStr() {
@@ -233,8 +237,9 @@
         if (!map[line]) map[line] = [];
         map[line].push(u);
       });
-      var lines = LINE_ORDER.filter(function (l) { return map[l] && map[l].length; });
+      var lines = LINE_ORDER.filter(function (l) { return map[l] && map[l].length && !isHiddenLine(l); });
       Object.keys(map).forEach(function (l) {
+        if (isHiddenLine(l)) return;
         if (lines.indexOf(l) < 0) lines.push(l);
       });
       return { map: map, lines: lines };
@@ -568,9 +573,15 @@
       if (typeof el._msGetIds === "function") return el._msGetIds();
       return [];
     }
-    function peopleSelectOptions() {
+    function peopleSelectOptions(includeIds) {
+      var keep = {};
+      (includeIds || []).forEach(function (id) { if (id) keep[id] = true; });
       return rosterUsers()
-        .filter(function (u) { return u && u.id && String(u.id).indexOf("missing_") !== 0; })
+        .filter(function (u) {
+          if (!u || !u.id || String(u.id).indexOf("missing_") === 0) return false;
+          if (!isHiddenLine(u.line)) return true;
+          return !!keep[u.id];
+        })
         .map(function (u) {
           return {
             value: u.id,
@@ -586,7 +597,7 @@
       var scope = el.closest("form") || document;
       var peer = role === "leads" ? scope.querySelector('.ms-select[data-picker="collabs"]')
         : role === "collabs" ? scope.querySelector('.ms-select[data-picker="leads"]') : null;
-      renderMultiSelect(el, peopleSelectOptions(), selectedIds || [], {
+      renderMultiSelect(el, peopleSelectOptions(selectedIds || []), selectedIds || [], {
         multiple: true,
         searchable: true,
         selectAll: role === "collabs",
@@ -647,6 +658,12 @@
         hint.textContent = "员工可查看名单但不可操作；默认仅本人。";
         actions.classList.add("hidden");
       }
+      var panel = document.getElementById("mod-filter");
+      if (panel && panel.classList.contains("is-collapsed")) {
+        hint.classList.add("hidden");
+      } else {
+        hint.classList.remove("hidden");
+      }
       var grouped = usersByLine();
       grid.innerHTML = grouped.lines.map(function (line) {
         var people = grouped.map[line] || [];
@@ -682,10 +699,31 @@
       refreshHome();
     };
     document.getElementById("btn-filter-all").onclick = function () {
-      selectedIds = rosterUsers().map(function (u) { return u.id; });
+      selectedIds = rosterUsers().filter(function (u) { return !isHiddenLine(u.line); }).map(function (u) { return u.id; });
       renderRoster();
       refreshHome();
     };
+    function setFilterCollapsed(collapsed) {
+      var panel = document.getElementById("mod-filter");
+      var btn = document.getElementById("btn-filter-toggle");
+      if (panel) panel.classList.toggle("is-collapsed", !!collapsed);
+      if (btn) {
+        btn.textContent = collapsed ? "展开筛选" : "收起筛选";
+        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      }
+      var hint = document.getElementById("filter-hint");
+      if (hint) hint.classList.toggle("hidden", !!collapsed);
+    }
+    (function bindFilterToggle() {
+      var btn = document.getElementById("btn-filter-toggle");
+      var panel = document.getElementById("mod-filter");
+      setFilterCollapsed(!panel || panel.classList.contains("is-collapsed"));
+      if (!btn) return;
+      btn.onclick = function () {
+        var collapsed = !(panel && panel.classList.contains("is-collapsed"));
+        setFilterCollapsed(collapsed);
+      };
+    })();
 
     var nameQuery = "";
 
@@ -778,6 +816,7 @@
       var counts = {};
       var total = 0;
       LINE_ORDER.forEach(function (line) {
+        if (isHiddenLine(line)) return;
         var n = (grouped.map[line] || []).length;
         counts[line] = n;
         total += n;
@@ -840,15 +879,17 @@
         } else {
           matterHtml = "—";
         }
+        var leadIds = (t && t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
+        var leadText = (leadIds || []).map(userName).filter(Boolean).join("、") || "—";
         return "<tr>" +
           "<td>" + (idx + 1) + "</td>" +
-          "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
           "<td>" + escapeHtml(p.category || "—") + "</td>" +
-          "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
-          escapeHtml(p.name) + "</a></td>" +
-          "<td>" + assigneeView(p, t) + "</td>" +
           "<td>" + matterHtml + "</td>" +
-          "<td>" + escapeHtml(planText) + "</td></tr>";
+          "<td>" + escapeHtml(planText) + "</td>" +
+          "<td>" + escapeHtml(leadText) + "</td>" +
+          "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
+          "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
+          escapeHtml(p.name) + "</a></td></tr>";
       }).join("");
     }
 
@@ -1325,14 +1366,14 @@
       var names = [];
       var seen = {};
       (PMLOG.FILTER_ROSTER || []).forEach(function (r) {
-        if (!r || !r.name || seen[r.name]) return;
+        if (!r || !r.name || seen[r.name] || isHiddenLine(r.line)) return;
         seen[r.name] = true;
         names.push(r.name);
       });
       if (!names.length) {
         (PMLOG.USERS || []).forEach(function (u) {
           if (!u || !u.name || u.username === "admin001" || u.role === "admin") return;
-          if (seen[u.name]) return;
+          if (isHiddenLine(u.line) || seen[u.name]) return;
           seen[u.name] = true;
           names.push(u.name);
         });
@@ -1670,10 +1711,10 @@
       if (!systemName) return alert("系统名称为必填");
       if (!systemShort) return alert("系统简称为必填（选择已有系统会自动带出，新建请先填写简称）");
       var leadIds = readMsIds(document.getElementById("n-leads"));
-      if (!leadIds.length) return alert("请至少选择一位牵头责任人");
+      if (!leadIds.length) return alert("请至少选择一位项目牵头人");
       var collabIds = readMsIds(document.getElementById("n-collabs"));
       var overlap = collabIds.filter(function (id) { return leadIds.indexOf(id) >= 0; });
-      if (overlap.length) return alert("协同责任人不能与牵头责任人重叠");
+      if (overlap.length) return alert("项目协同人不能与项目牵头人重叠");
       if (!PMLOG.Store.findSystem(systemName)) {
         try { PMLOG.Store.upsertSystem(systemName, systemShort); }
         catch (err) { return alert((err && err.message) || String(err)); }
@@ -1689,7 +1730,13 @@
           collabIds: collabIds,
           sysDept: readMultiSelect(document.getElementById("n-sys-dept")),
           vendor: readMultiSelect(document.getElementById("n-vendor")),
-          opsOwner: document.getElementById("n-ops-owner").value.trim()
+          opsOwner: document.getElementById("n-ops-owner").value.trim(),
+          planStart: document.getElementById("n-plan-start").value,
+          planEnd: document.getElementById("n-plan-end").value,
+          actualStart: document.getElementById("n-actual-start").value,
+          actualEnd: document.getElementById("n-actual-end").value,
+          projectDesc: document.getElementById("n-project-desc").value.trim(),
+          projectRisk: document.getElementById("n-project-risk").value.trim()
         }, me);
         closeNewProject();
         refreshHome();
@@ -1745,6 +1792,12 @@
       );
       document.getElementById("v-vendor").textContent = p.vendor || "—";
       document.getElementById("v-ops-owner").textContent = p.opsOwner || "—";
+      document.getElementById("v-plan-start").textContent = p.planStart || p.start || "—";
+      document.getElementById("v-plan-end").textContent = p.planEnd || p.end || "—";
+      document.getElementById("v-actual-start").textContent = p.actualStart || "—";
+      document.getElementById("v-actual-end").textContent = p.actualEnd || "—";
+      document.getElementById("v-project-desc").textContent = p.projectDesc || "—";
+      document.getElementById("v-project-risk").textContent = p.projectRisk || "—";
     }
     function fillBasicForm(p) {
       fillCategorySelect(document.getElementById("d-category"), p.category);
@@ -1759,6 +1812,12 @@
       });
       renderVendorSelect(document.getElementById("d-vendor"), p.vendor || "");
       document.getElementById("d-ops-owner").value = p.opsOwner || "";
+      document.getElementById("d-plan-start").value = p.planStart || p.start || "";
+      document.getElementById("d-plan-end").value = p.planEnd || p.end || "";
+      document.getElementById("d-actual-start").value = p.actualStart || "";
+      document.getElementById("d-actual-end").value = p.actualEnd || "";
+      document.getElementById("d-project-desc").value = p.projectDesc || "";
+      document.getElementById("d-project-risk").value = p.projectRisk || "";
       renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
     }
@@ -2045,19 +2104,21 @@
     document.getElementById("btn-save-basic").onclick = function () {
       if (!currentDetailId) return;
       var leadIds = readMsIds(document.getElementById("d-leads"));
-      if (!leadIds.length) return alert("请至少选择一位牵头责任人");
+      if (!leadIds.length) return alert("请至少选择一位项目牵头人");
       var name = document.getElementById("d-name").value.trim();
       if (!name) return alert("项目名称为必填");
       var systemName = readMultiSelect(document.getElementById("d-system-name")).trim();
       var systemShort = document.getElementById("d-system-short").value.trim();
       var collabIds = readMsIds(document.getElementById("d-collabs"));
       if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
-        return alert("协同责任人不能与牵头责任人重叠");
+        return alert("项目协同人不能与项目牵头人重叠");
       }
       if (systemName && systemShort && !PMLOG.Store.findSystem(systemName)) {
         try { PMLOG.Store.upsertSystem(systemName, systemShort); } catch (err) { /* ignore */ }
       }
       var sysDept = readMultiSelect(document.getElementById("d-sys-dept"));
+      var planStart = document.getElementById("d-plan-start").value;
+      var planEnd = document.getElementById("d-plan-end").value;
       PMLOG.Store.updateProject(currentDetailId, {
         category: document.getElementById("d-category").value,
         name: name,
@@ -2068,7 +2129,15 @@
         vendor: readMultiSelect(document.getElementById("d-vendor")),
         opsOwner: document.getElementById("d-ops-owner").value.trim(),
         leadIds: leadIds,
-        collabIds: collabIds
+        collabIds: collabIds,
+        planStart: planStart,
+        planEnd: planEnd,
+        start: planStart,
+        end: planEnd,
+        actualStart: document.getElementById("d-actual-start").value,
+        actualEnd: document.getElementById("d-actual-end").value,
+        projectDesc: document.getElementById("d-project-desc").value.trim(),
+        projectRisk: document.getElementById("d-project-risk").value.trim()
       });
       basicEditMode = false;
       alert("基础信息已保存");
