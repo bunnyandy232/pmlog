@@ -971,14 +971,21 @@ body.is-employee .req-emp { display: inline; }
 .info-grid-basic .info-item.muted-field .k { color: var(--muted-field); }
 .info-grid-basic .info-item .k,
 .info-grid-basic .info-item .v { font-weight: 400; }
+.info-grid-basic .desc-risk-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  min-width: 0;
+}
 .info-grid-basic .func-desc-item {
-  margin-top: 4px; padding: 10px 12px;
+  margin-top: 0; padding: 6px 10px;
   background: var(--surface); border: 1px solid var(--dash); border-radius: 8px;
-  border-bottom: 1px solid var(--dash); min-height: 120px;
+  border-bottom: 1px solid var(--dash); min-height: 56px;
 }
 .info-grid-basic .func-desc-item .v {
-  font-size: 13px; line-height: 1.55; white-space: pre-wrap;
-  min-height: 88px;
+  font-size: 12.5px; line-height: 1.45; white-space: pre-wrap;
+  min-height: 36px;
 }
 #mod-basic .person-tag { font-weight: 400; }
 #basic-form.pf-grid-basic label { font-weight: 400; }
@@ -989,6 +996,8 @@ body.is-employee .req-emp { display: inline; }
   .info-grid-2x5, .info-grid-2x6, .info-grid-basic { grid-template-columns: 1fr 1fr; }
   .info-grid-basic .info-item.span-2 { grid-column: span 2; }
   .info-grid-basic .info-item.span-all { grid-column: 1 / -1; }
+  .info-grid-basic .desc-risk-row,
+  .pf-grid-basic .desc-risk-form { grid-template-columns: 1fr; }
 }
 .info-item {
   display: flex; flex-direction: column; gap: 1px;
@@ -1000,13 +1009,20 @@ body.is-employee .req-emp { display: inline; }
 .pf-grid-basic { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
 .pf-grid-5 .full,
 .pf-grid-basic .full { grid-column: 1 / -1; }
+.pf-grid-basic .desc-risk-form {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  min-width: 0;
+}
 .pf-grid-basic textarea {
   width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical;
   border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
   font: inherit; font-size: 12.5px; font-weight: 400; background: var(--input-bg); color: var(--ink);
 }
 .pf-grid-basic .func-desc-row textarea {
-  min-height: 140px; font-size: 13px; line-height: 1.55;
+  min-height: 52px; font-size: 12.5px; line-height: 1.45;
 }
 .field-disabled,
 input.field-disabled:disabled {
@@ -1080,6 +1096,18 @@ input.field-disabled:disabled {
 .assignee-names { color: var(--task-ink); }
 .task-summary { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
 .task-summary-item { line-height: 1.4; font-size: 12.5px; }
+#project-table .col-matter .task-matter { font-weight: 750; }
+#project-table .col-home-desc { max-width: 420px; vertical-align: top; }
+.home-desc-pair { display: flex; flex-direction: column; gap: 4px; }
+.home-desc-line { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; font-size: 12.5px; }
+.home-desc-k {
+  flex: 0 0 5.5em;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: 1px;
+}
+.home-desc-v { min-width: 0; white-space: pre-wrap; color: var(--ink); }
 .task-matter { font-weight: 650; color: var(--task-ink); }
 .task-sep { color: var(--task-sep); }
 .task-desc { font-weight: 400; color: var(--task-desc); }

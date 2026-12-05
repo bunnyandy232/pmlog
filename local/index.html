@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261205a" />
+  <link rel="stylesheet" href="app.css?v=20261205b" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -249,11 +249,11 @@
                 <tr>
                   <th>序号</th>
                   <th>项目类别</th>
-                  <th>任务事项/功能</th>
-                  <th>计划完成时间</th>
-                  <th>任务牵头人</th>
-                  <th>系统简称</th>
                   <th>项目名称</th>
+                  <th>任务事项/功能</th>
+                  <th>任务完成/计划描述</th>
+                  <th>任务计划完成时间</th>
+                  <th>任务牵头人</th>
                 </tr>
               </thead>
               <tbody id="project-tbody"></tbody>
@@ -299,8 +299,10 @@
             <div class="info-item"><span class="k">项目计划完成时间</span><span class="v" id="v-plan-end">—</span></div>
             <div class="info-item"><span class="k">项目实际开始时间</span><span class="v" id="v-actual-start">—</span></div>
             <div class="info-item"><span class="k">项目实际完成时间</span><span class="v" id="v-actual-end">—</span></div>
-            <div class="info-item span-all func-desc-item"><span class="k">项目描述</span><span class="v" id="v-project-desc">—</span></div>
-            <div class="info-item span-all func-desc-item"><span class="k">项目风险</span><span class="v" id="v-project-risk">—</span></div>
+            <div class="desc-risk-row">
+              <div class="info-item func-desc-item"><span class="k">项目描述</span><span class="v" id="v-project-desc">—</span></div>
+              <div class="info-item func-desc-item"><span class="k">项目风险</span><span class="v" id="v-project-risk">—</span></div>
+            </div>
           </div>
           <form id="basic-form" class="pf-grid dense pf-grid-basic hidden">
             <div class="form-row"><label for="d-category">项目类别</label><select id="d-category" required></select></div>
@@ -333,11 +335,13 @@
             <div class="form-row"><label for="d-plan-end">项目计划完成时间</label><input type="date" id="d-plan-end" /></div>
             <div class="form-row"><label for="d-actual-start">项目实际开始时间</label><input type="date" id="d-actual-start" /></div>
             <div class="form-row"><label for="d-actual-end">项目实际完成时间</label><input type="date" id="d-actual-end" /></div>
-            <div class="form-row full func-desc-row"><label for="d-project-desc">项目描述</label>
-              <textarea id="d-project-desc" rows="4" placeholder="可选"></textarea>
-            </div>
-            <div class="form-row full func-desc-row"><label for="d-project-risk">项目风险</label>
-              <textarea id="d-project-risk" rows="4" placeholder="可选"></textarea>
+            <div class="desc-risk-form">
+              <div class="form-row func-desc-row"><label for="d-project-desc">项目描述</label>
+                <textarea id="d-project-desc" rows="2" placeholder="可选"></textarea>
+              </div>
+              <div class="form-row func-desc-row"><label for="d-project-risk">项目风险</label>
+                <textarea id="d-project-risk" rows="2" placeholder="可选"></textarea>
+              </div>
             </div>
           </form>
         </section>
@@ -377,7 +381,7 @@
         </section>
 
         <section class="panel" id="mod-subtask-archive">
-          <div class="section-head compact"><h2>项目任务明细</h2></div>
+          <div class="section-head compact"><h2>项目任务进度维护</h2></div>
           <div class="table-wrap">
             <table class="data-table table-solid" id="subtask-archive-table">
               <thead>
@@ -465,13 +469,13 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261205a" defer></script>
-  <script src="supabase-client.js?v=20261205a" defer></script>
-  <script src="data.js?v=20261205a" defer></script>
-  <script src="admin-users.js?v=20261205a" defer></script>
-  <script src="admin-api.js?v=20261205a" defer></script>
-  <script src="auth.js?v=20261205a" defer></script>
-  <script src="store.js?v=20261205a" defer></script>
-  <script src="app.js?v=20261205a" defer></script>
+  <script src="config.js?v=20261205b" defer></script>
+  <script src="supabase-client.js?v=20261205b" defer></script>
+  <script src="data.js?v=20261205b" defer></script>
+  <script src="admin-users.js?v=20261205b" defer></script>
+  <script src="admin-api.js?v=20261205b" defer></script>
+  <script src="auth.js?v=20261205b" defer></script>
+  <script src="store.js?v=20261205b" defer></script>
+  <script src="app.js?v=20261205b" defer></script>
 </body>
 </html>

@@ -769,11 +769,29 @@
       }
       return all.filter(function (p) { return PMLOG.Store.relatedToUser(p, me.id); });
     }
+    function pairParts(p, t) {
+      var plan = null;
+      var done = null;
+      if (!t) return { plan: null, done: null };
+      if (t.pairId) {
+        ((p && p.tasks) || []).forEach(function (x) {
+          if (!x || x.pairId !== t.pairId) return;
+          if (x.kind === "done") done = x;
+          else plan = x;
+        });
+      }
+      if (!plan && t.kind !== "done") plan = t;
+      if (!done && t.kind === "done") done = t;
+      return { plan: plan, done: done };
+    }
     function homeRowMatchesQuery(p, t, q) {
       if (!q) return true;
+      var pair = pairParts(p, t);
       var blob = [
         p.name, p.systemShort, p.systemName, p.category,
-        t && t.matter, t && t.progressDesc
+        t && t.matter, t && t.progressDesc,
+        pair.plan && pair.plan.progressDesc,
+        pair.done && pair.done.progressDesc
       ].join(" ").toLowerCase();
       return blob.indexOf(q) >= 0;
     }
@@ -868,7 +886,9 @@
         var hlSrc = (t && t.createdAt) ? { createdAt: t.createdAt } : p;
         var hl = PMLOG.Store.highlightClass(hlSrc);
         var newTag = hl ? "<span class=\"new-tag\">[New]</span>" : "";
-        var planText = t ? (String(t.planEnd || "").trim() || "—") : "—";
+        var pair = pairParts(p, t);
+        var planTask = pair.plan || t;
+        var planText = planTask ? (String(planTask.planEnd || "").trim() || "—") : "—";
         var matterHtml;
         if (t) {
           var matter = String(t.matter || "").trim() || "—";
@@ -879,17 +899,26 @@
         } else {
           matterHtml = "—";
         }
+        var planDesc = planTask && String(planTask.progressDesc || "").trim();
+        var doneDesc = pair.done && String(pair.done.progressDesc || "").trim();
+        var descHtml = t
+          ? ("<div class=\"home-desc-pair\">" +
+            "<div class=\"home-desc-line\"><span class=\"home-desc-k\">计划描述</span><span class=\"home-desc-v\">" +
+            escapeHtml(planDesc || "—") + "</span></div>" +
+            "<div class=\"home-desc-line\"><span class=\"home-desc-k\">完成情况描述</span><span class=\"home-desc-v\">" +
+            escapeHtml(doneDesc || "—") + "</span></div></div>")
+          : "—";
         var leadIds = (t && t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
         var leadText = (leadIds || []).map(userName).filter(Boolean).join("、") || "—";
         return "<tr>" +
           "<td>" + (idx + 1) + "</td>" +
           "<td>" + escapeHtml(p.category || "—") + "</td>" +
-          "<td>" + matterHtml + "</td>" +
-          "<td>" + escapeHtml(planText) + "</td>" +
-          "<td>" + escapeHtml(leadText) + "</td>" +
-          "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
           "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
-          escapeHtml(p.name) + "</a></td></tr>";
+          escapeHtml(p.name) + "</a></td>" +
+          "<td class=\"col-matter\">" + matterHtml + "</td>" +
+          "<td class=\"col-home-desc\">" + descHtml + "</td>" +
+          "<td>" + escapeHtml(planText) + "</td>" +
+          "<td>" + escapeHtml(leadText) + "</td></tr>";
       }).join("");
     }
 
