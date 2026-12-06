@@ -16,6 +16,7 @@ import {
   MAX_FAILS,
   BLOCK_HOURS
 } from "./_ip-guard.mjs";
+import { loadAudit, saveAudit, uid as auditUid, lookupCountry } from "./_audit.mjs";
 
 const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -157,8 +158,34 @@ export default async function handler(req, res) {
   }
 
   const session = signed.data.session;
+  const sessionId = auditUid("lg");
+  let country = "未知";
+  try {
+    country = await lookupCountry(ip);
+  } catch (e) {
+    country = "未知";
+  }
+  try {
+    const audit = await loadAudit(admin);
+    audit.login.push({
+      id: sessionId,
+      userId: profile.id,
+      username: profile.username,
+      loginName: profile.login_name,
+      name: profile.display_name || profile.username,
+      loginAt: new Date().toISOString(),
+      logoutAt: "",
+      ip,
+      country
+    });
+    await saveAudit(admin, audit);
+  } catch (e) {
+    console.error("audit login save", e);
+  }
+
   return res.status(200).json({
     ok: true,
+    session_id: sessionId,
     access_token: session.access_token,
     refresh_token: session.refresh_token,
     expires_at: session.expires_at,

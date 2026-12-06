@@ -23,7 +23,8 @@
     { "source": "/supabase-client.js", "destination": "/local/supabase-client.js" },
     { "source": "/config.js", "destination": "/local/config.js" },
     { "source": "/admin-api.js", "destination": "/local/admin-api.js" },
-    { "source": "/admin-users.js", "destination": "/local/admin-users.js" }
+    { "source": "/admin-users.js", "destination": "/local/admin-users.js" },
+    { "source": "/audit.js", "destination": "/local/audit.js" }
   ],
   "headers": [
     {

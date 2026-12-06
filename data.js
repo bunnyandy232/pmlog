@@ -14,7 +14,11 @@ window.PMLOG = window.PMLOG || {};
   PMLOG.LINE_ORDER = ["中心主管", "财富条线", "自营资管条线", "中后台", "风控合规", "数据管理中心", "软件开发中心", "运维保障中心"];
 
   /** 系统性质选项（兼容旧数据） */
-  PMLOG.SYSTEM_NATURES = ["监管刚性", "业务赋能", "业务连续性"];
+  PMLOG.SYSTEM_NATURES = ["监管刚性", "业务赋能", "业务连续性", "已下线"];
+  PMLOG.SYS_IMPORTANCE = ["核心", "重要", "一般"];
+  PMLOG.BUILD_MODES = ["自研", "采购"];
+  PMLOG.SYS_STATUSES = ["试运行", "运行中", "已线下", "正式运行", "正在运行"];
+  PMLOG.ENTERPRISE_NATURES = ["民营企业", "国有企业"];
 
   /** 是否有年度合同 */
   PMLOG.YES_NO = ["是", "否"];

@@ -123,6 +123,7 @@
     var viewHome = document.getElementById("view-home");
     var viewDetail = document.getElementById("view-detail");
     var viewUsers = document.getElementById("view-users");
+    var viewLogs = document.getElementById("view-logs");
     var viewNew = document.getElementById("view-new");
     var currentDetailId = null;
     var basicEditMode = false;
@@ -221,6 +222,7 @@
       }).join("");
     }
     function fillOptionSelect(sel, options, value, blankLabel) {
+      if (!sel) return;
       var opts = ["<option value=\"\">" + escapeHtml(blankLabel || "请选择") + "</option>"].concat(
         (options || []).map(function (c) {
           return "<option value=\"" + escapeHtml(c) + "\"" + (c === value ? " selected" : "") + ">" + escapeHtml(c) + "</option>";
@@ -621,10 +623,15 @@
     document.getElementById("top-line").textContent = me.line || "—";
     document.getElementById("top-role").textContent = isSuperAdmin ? "特殊管理员" : (isAdmin ? "管理员" : (isLeader ? "领导" : "员工"));
     document.getElementById("btn-users").classList.toggle("hidden", !isAdmin);
+    var btnLogs = document.getElementById("btn-logs");
+    if (btnLogs) btnLogs.classList.toggle("hidden", !isSuperAdmin);
     function tick() { document.getElementById("top-datetime").textContent = nowStr(); }
     tick();
     setInterval(tick, 1000);
     document.getElementById("btn-logout").onclick = async function () {
+      try {
+        if (PMLOG.Audit && typeof PMLOG.Audit.logout === "function") PMLOG.Audit.logout();
+      } catch (e0) { /* ignore */ }
       // 强制清本地会话；signOut 挂起时也不要卡住退出
       try {
         await Promise.race([
@@ -945,7 +952,69 @@
       viewHome.classList.add("hidden");
       viewDetail.classList.add("hidden");
       viewUsers.classList.add("hidden");
+      if (viewLogs) viewLogs.classList.add("hidden");
       if (viewNew) viewNew.classList.add("hidden");
+    }
+    function fmtLogTime(v) {
+      if (!v) return "—";
+      var d = new Date(v);
+      if (isNaN(d.getTime())) return String(v);
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    }
+    async function renderAuditLogs() {
+      if (!viewLogs) return;
+      var loginBody = document.getElementById("login-log-body");
+      var opBody = document.getElementById("op-log-body");
+      if (loginBody) loginBody.innerHTML = "<tr><td colspan=\"6\" class=\"empty-cell\">加载中…</td></tr>";
+      if (opBody) opBody.innerHTML = "<tr><td colspan=\"3\" class=\"empty-cell\">加载中…</td></tr>";
+      var data = { login: [], ops: [] };
+      try {
+        data = (PMLOG.Audit && await PMLOG.Audit.list()) || data;
+      } catch (err) {
+        if (loginBody) loginBody.innerHTML = "<tr><td colspan=\"6\" class=\"empty-cell\">" + escapeHtml((err && err.message) || "读取失败") + "</td></tr>";
+        if (opBody) opBody.innerHTML = "<tr><td colspan=\"3\" class=\"empty-cell\">—</td></tr>";
+        return;
+      }
+      var loginRows = data.login || [];
+      var opRows = data.ops || [];
+      if (loginBody) {
+        loginBody.innerHTML = loginRows.length ? loginRows.map(function (r) {
+          return "<tr><td>" + escapeHtml(r.name || r.username || "—") + "</td>" +
+            "<td>" + escapeHtml(r.loginName || r.username || "—") + "</td>" +
+            "<td>" + escapeHtml(fmtLogTime(r.loginAt)) + "</td>" +
+            "<td>" + escapeHtml(r.logoutAt ? fmtLogTime(r.logoutAt) : "在线/未记录") + "</td>" +
+            "<td>" + escapeHtml(r.ip || "—") + "</td>" +
+            "<td>" + escapeHtml(r.country || "—") + "</td></tr>";
+        }).join("") : "<tr><td colspan=\"6\" class=\"empty-cell\">暂无登录日志</td></tr>";
+      }
+      if (opBody) {
+        opBody.innerHTML = opRows.length ? opRows.map(function (r) {
+          return "<tr><td>" + escapeHtml(fmtLogTime(r.at)) + "</td>" +
+            "<td>" + escapeHtml(r.name || r.username || "—") + "</td>" +
+            "<td>" + escapeHtml(r.text || "—") + "</td></tr>";
+        }).join("") : "<tr><td colspan=\"3\" class=\"empty-cell\">暂无操作日志</td></tr>";
+      }
+    }
+    function showLogs() {
+      if (!isSuperAdmin) {
+        if (location.hash.indexOf("#/logs") === 0) location.hash = "#/";
+        return;
+      }
+      if (!viewLogs) {
+        alert("日志页面未加载，请强制刷新（Ctrl+F5）后重试");
+        return;
+      }
+      currentDetailId = null;
+      hideAllViews();
+      viewLogs.classList.remove("hidden");
+      renderAuditLogs();
+      scrollPageTop();
+    }
+    function auditOp(text) {
+      try {
+        if (PMLOG.Audit && PMLOG.Audit.logOp) PMLOG.Audit.logOp(text);
+      } catch (e) { /* ignore */ }
     }
     function showHome() {
       currentDetailId = null;
@@ -1014,6 +1083,10 @@
         showUsers();
         return;
       }
+      if (hash === "#/logs" || hash.indexOf("#/logs?") === 0) {
+        showLogs();
+        return;
+      }
       if (hash === "#/new" || hash.indexOf("#/new?") === 0) {
         showNewProject();
         return;
@@ -1054,6 +1127,22 @@
       if (location.hash !== "#/users") location.hash = "#/users";
       showUsers();
     };
+    if (btnLogs) {
+      btnLogs.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isSuperAdmin) {
+          alert("仅特殊管理员可查看日志");
+          return;
+        }
+        if (location.hash !== "#/logs") location.hash = "#/logs";
+        showLogs();
+      };
+    }
+    var btnBackLogs = document.getElementById("btn-back-home-logs");
+    if (btnBackLogs) btnBackLogs.onclick = function () { location.hash = "#/"; };
+    var btnLogsRefresh = document.getElementById("btn-logs-refresh");
+    if (btnLogsRefresh) btnLogsRefresh.onclick = function () { renderAuditLogs(); };
 
     function systemOptions() {
       var list = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
@@ -1735,6 +1824,7 @@
       if (creatingProject || !viewNew || viewNew.classList.contains("hidden")) return;
       var name = document.getElementById("n-name").value.trim();
       if (!name) return alert("项目名称为必填");
+      if (!document.getElementById("n-plan-end").value) return alert("项目计划完成时间为必填");
       var systemName = readMultiSelect(document.getElementById("n-system-name")).trim();
       var systemShort = document.getElementById("n-system-short").value.trim();
       if (!systemName) return alert("系统名称为必填");
@@ -1743,7 +1833,7 @@
       if (!leadIds.length) return alert("请至少选择一位项目牵头人");
       var collabIds = readMsIds(document.getElementById("n-collabs"));
       var overlap = collabIds.filter(function (id) { return leadIds.indexOf(id) >= 0; });
-      if (overlap.length) return alert("项目协同人不能与项目牵头人重叠");
+      if (overlap.length) return alert("项目协调人不能与项目牵头人重叠");
       if (!PMLOG.Store.findSystem(systemName)) {
         try { PMLOG.Store.upsertSystem(systemName, systemShort); }
         catch (err) { return alert((err && err.message) || String(err)); }
@@ -1767,6 +1857,7 @@
           projectDesc: document.getElementById("n-project-desc").value.trim(),
           projectRisk: document.getElementById("n-project-risk").value.trim()
         }, me);
+        auditOp("新建项目「" + name + "」");
         closeNewProject();
         refreshHome();
       } finally {
@@ -1794,59 +1885,111 @@
     }
     function dash(v) { return v ? escapeHtml(v) : "—"; }
 
+    function setSysInfoCollapsed(collapsed) {
+      var box = document.getElementById("mod-sys-info");
+      var wrap = document.getElementById("mod-basic");
+      var btn = document.getElementById("btn-sys-more");
+      if (box) box.classList.toggle("is-collapsed", !!collapsed);
+      if (wrap) wrap.classList.toggle("sys-open", !collapsed);
+      if (btn) {
+        btn.textContent = collapsed ? "更多" : "收起";
+        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      }
+    }
     function setBasicMode(editing) {
       basicEditMode = !!editing;
       document.getElementById("basic-actions-view").classList.toggle("hidden", basicEditMode);
       document.getElementById("basic-actions-edit").classList.toggle("hidden", !basicEditMode);
       document.getElementById("basic-view").classList.toggle("hidden", basicEditMode);
       document.getElementById("basic-form").classList.toggle("hidden", !basicEditMode);
+      var sysView = document.getElementById("sys-view");
+      if (sysView) sysView.classList.toggle("hidden", basicEditMode);
     }
     function setTaskMode() { /* 子任务改为常态录入，无编辑态切换 */ }
+    function monthToCn(v) {
+      var m = String(v || "").match(/^(\d{4})-(\d{2})/);
+      if (m) return m[1] + "年" + m[2] + "月";
+      return v || "—";
+    }
+    function setText(id, v) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = v || "—";
+    }
+    function setVal(id, v) {
+      var el = document.getElementById(id);
+      if (el) el.value = v || "";
+    }
 
     function fillBasicView(p) {
-      document.getElementById("v-category").textContent = p.category || "—";
-      document.getElementById("v-system-name").textContent = p.systemName || "—";
-      document.getElementById("v-system-short").textContent = p.systemShort || "—";
-      document.getElementById("v-name").textContent = p.name || "—";
-      document.getElementById("v-creator").textContent = p.createdBy ? userName(p.createdBy) : "—";
-      document.getElementById("v-created").textContent = p.createdAt || "—";
+      setText("v-name", p.name);
+      setText("v-category", p.category);
       document.getElementById("v-leads").innerHTML = namesHtml(p.leadIds);
       document.getElementById("v-collabs").innerHTML = truncateMultiHtml(
         (p.collabIds || []).map(userName),
         3
       );
+      setText("v-plan-start", p.planStart || p.start);
+      setText("v-plan-end", p.planEnd || p.end);
+      setText("v-actual-start", p.actualStart);
+      setText("v-actual-end", p.actualEnd);
+      setText("v-creator", p.createdBy ? userName(p.createdBy) : "");
+      setText("v-created", p.createdAt);
+      setText("v-project-desc", p.projectDesc);
+      setText("v-project-risk", p.projectRisk);
+      setText("v-system-name", p.systemName);
+      setText("v-system-short", p.systemShort);
       document.getElementById("v-sys-dept").innerHTML = truncateMultiHtml(
         String(p.sysDept || p.reqDept || "").split(/[、,，;；]+/),
         3
       );
-      document.getElementById("v-vendor").textContent = p.vendor || "—";
-      document.getElementById("v-ops-owner").textContent = p.opsOwner || "—";
-      document.getElementById("v-plan-start").textContent = p.planStart || p.start || "—";
-      document.getElementById("v-plan-end").textContent = p.planEnd || p.end || "—";
-      document.getElementById("v-actual-start").textContent = p.actualStart || "—";
-      document.getElementById("v-actual-end").textContent = p.actualEnd || "—";
-      document.getElementById("v-project-desc").textContent = p.projectDesc || "—";
-      document.getElementById("v-project-risk").textContent = p.projectRisk || "—";
+      setText("v-dept-contact", p.deptContact || p.reqContact);
+      setText("v-sys-func", p.sysFuncDesc || p.funcDesc);
+      setText("v-sys-golive", p.sysGoLive ? monthToCn(p.sysGoLive) : "");
+      setText("v-sys-importance", p.sysImportance);
+      setText("v-build-mode", p.buildMode);
+      setText("v-pm", p.projectManager);
+      setText("v-ops-owner", p.opsOwner);
+      setText("v-sys-status", p.sysStatus);
+      setText("v-sys-nature", p.systemNature);
+      setText("v-vendor", p.vendor);
+      setText("v-builder-nature", p.builderNature);
+      setText("v-ops-org", p.opsOrgName);
+      setText("v-ops-org-nature", p.opsOrgNature);
+      setText("v-data-size", p.dataSizeGb);
+      setText("v-db-brand", p.dbBrand);
     }
     function fillBasicForm(p) {
       fillCategorySelect(document.getElementById("d-category"), p.category);
       renderSystemSelect(document.getElementById("d-system-name"), p.systemName || "", "d-system-short", true);
-      document.getElementById("d-system-short").value = p.systemShort || "";
-      document.getElementById("d-name").value = p.name || "";
-      document.getElementById("d-creator").value = p.createdBy ? userName(p.createdBy) : "";
-      document.getElementById("d-created").value = p.createdAt || "";
+      setVal("d-system-short", p.systemShort);
+      setVal("d-name", p.name);
+      setVal("d-creator", p.createdBy ? userName(p.createdBy) : "");
+      setVal("d-created", p.createdAt);
       renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], p.sysDept || p.reqDept || "", {
         searchable: true,
         clearTitle: "清空部门"
       });
       renderVendorSelect(document.getElementById("d-vendor"), p.vendor || "");
-      document.getElementById("d-ops-owner").value = p.opsOwner || "";
-      document.getElementById("d-plan-start").value = p.planStart || p.start || "";
-      document.getElementById("d-plan-end").value = p.planEnd || p.end || "";
-      document.getElementById("d-actual-start").value = p.actualStart || "";
-      document.getElementById("d-actual-end").value = p.actualEnd || "";
-      document.getElementById("d-project-desc").value = p.projectDesc || "";
-      document.getElementById("d-project-risk").value = p.projectRisk || "";
+      setVal("d-ops-owner", p.opsOwner);
+      setVal("d-plan-start", p.planStart || p.start);
+      setVal("d-plan-end", p.planEnd || p.end);
+      setVal("d-actual-start", p.actualStart);
+      setVal("d-actual-end", p.actualEnd);
+      setVal("d-project-desc", p.projectDesc);
+      setVal("d-project-risk", p.projectRisk);
+      setVal("d-dept-contact", p.deptContact || p.reqContact);
+      setVal("d-sys-func", p.sysFuncDesc || p.funcDesc);
+      setVal("d-sys-golive", p.sysGoLive);
+      fillOptionSelect(document.getElementById("d-sys-importance"), PMLOG.SYS_IMPORTANCE || [], p.sysImportance || "", "请选择");
+      fillOptionSelect(document.getElementById("d-build-mode"), PMLOG.BUILD_MODES || [], p.buildMode || "", "请选择");
+      fillOptionSelect(document.getElementById("d-sys-status"), PMLOG.SYS_STATUSES || [], p.sysStatus || "", "请选择");
+      fillOptionSelect(document.getElementById("d-sys-nature"), PMLOG.SYSTEM_NATURES || [], p.systemNature || "", "请选择");
+      fillOptionSelect(document.getElementById("d-builder-nature"), PMLOG.ENTERPRISE_NATURES || [], p.builderNature || "", "请选择");
+      fillOptionSelect(document.getElementById("d-ops-org-nature"), PMLOG.ENTERPRISE_NATURES || [], p.opsOrgNature || "", "请选择");
+      setVal("d-pm", p.projectManager);
+      setVal("d-ops-org", p.opsOrgName);
+      setVal("d-data-size", p.dataSizeGb);
+      setVal("d-db-brand", p.dbBrand);
       renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
     }
@@ -2097,10 +2240,20 @@
       fillBasicView(p);
       fillBasicForm(p);
       setBasicMode(basicEditMode);
+      setSysInfoCollapsed(true);
       syncOpenTaskButton();
       collapseTaskForm();
       renderSubtaskArchive(p);
     }
+    (function bindSysMore() {
+      var btn = document.getElementById("btn-sys-more");
+      if (!btn) return;
+      btn.onclick = function () {
+        var box = document.getElementById("mod-sys-info");
+        var collapsed = !(box && box.classList.contains("is-collapsed"));
+        setSysInfoCollapsed(collapsed);
+      };
+    })();
 
     document.getElementById("btn-delete-project").onclick = async function () {
       if (!currentDetailId) return;
@@ -2113,6 +2266,7 @@
         currentDetailId = null;
         location.hash = "#/";
         refreshHome();
+        auditOp("删除项目" + label);
         alert("项目已删除");
       } catch (err) {
         alert((err && err.message) || String(err));
@@ -2140,14 +2294,15 @@
       var systemShort = document.getElementById("d-system-short").value.trim();
       var collabIds = readMsIds(document.getElementById("d-collabs"));
       if (collabIds.some(function (id) { return leadIds.indexOf(id) >= 0; })) {
-        return alert("项目协同人不能与项目牵头人重叠");
+        return alert("项目协调人不能与项目牵头人重叠");
       }
+      var planStart = document.getElementById("d-plan-start").value;
+      var planEnd = document.getElementById("d-plan-end").value;
+      if (!planEnd) return alert("项目计划完成时间为必填");
       if (systemName && systemShort && !PMLOG.Store.findSystem(systemName)) {
         try { PMLOG.Store.upsertSystem(systemName, systemShort); } catch (err) { /* ignore */ }
       }
       var sysDept = readMultiSelect(document.getElementById("d-sys-dept"));
-      var planStart = document.getElementById("d-plan-start").value;
-      var planEnd = document.getElementById("d-plan-end").value;
       PMLOG.Store.updateProject(currentDetailId, {
         category: document.getElementById("d-category").value,
         name: name,
@@ -2166,9 +2321,25 @@
         actualStart: document.getElementById("d-actual-start").value,
         actualEnd: document.getElementById("d-actual-end").value,
         projectDesc: document.getElementById("d-project-desc").value.trim(),
-        projectRisk: document.getElementById("d-project-risk").value.trim()
+        projectRisk: document.getElementById("d-project-risk").value.trim(),
+        deptContact: document.getElementById("d-dept-contact").value.trim(),
+        reqContact: document.getElementById("d-dept-contact").value.trim(),
+        sysFuncDesc: document.getElementById("d-sys-func").value.trim(),
+        funcDesc: document.getElementById("d-sys-func").value.trim(),
+        sysGoLive: document.getElementById("d-sys-golive").value,
+        sysImportance: document.getElementById("d-sys-importance").value,
+        buildMode: document.getElementById("d-build-mode").value,
+        projectManager: document.getElementById("d-pm").value.trim(),
+        sysStatus: document.getElementById("d-sys-status").value,
+        systemNature: document.getElementById("d-sys-nature").value,
+        builderNature: document.getElementById("d-builder-nature").value,
+        opsOrgName: document.getElementById("d-ops-org").value.trim(),
+        opsOrgNature: document.getElementById("d-ops-org-nature").value,
+        dataSizeGb: document.getElementById("d-data-size").value.trim(),
+        dbBrand: document.getElementById("d-db-brand").value.trim()
       });
       basicEditMode = false;
+      auditOp("编辑项目基础信息「" + name + "」");
       alert("基础信息已保存");
       fillDetail(PMLOG.Store.byId(currentDetailId));
       if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
@@ -2248,7 +2419,10 @@
             });
           }
         }
+        var taskLog = (editingSubtaskId ? "维护任务「" : "新增任务「") +
+          (document.getElementById("st-matter").value || "").trim() + "」";
         fillDetail(PMLOG.Store.byId(currentDetailId));
+        auditOp(taskLog);
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
       } catch (err) {
         alert((err && err.message) || String(err));

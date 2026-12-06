@@ -115,13 +115,23 @@ window.PMLOG = window.PMLOG || {};
       });
       if (!user || user.password !== pwd) throw new Error("登录名或密码错误");
       if (user.active === false) throw new Error("账号已停用，请联系管理员");
-      return setLocalSession({
+      var localSess = setLocalSession({
         userId: user.id,
+        username: user.username,
         loginName: user.loginName,
         name: user.name,
         role: user.role,
         at: Date.now()
       });
+      try {
+        var sid = "lg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        if (PMLOG.Audit && PMLOG.Audit.recordLocalLogin) {
+          PMLOG.Audit.recordLocalLogin(localSess, { sessionId: sid, ip: "本机", country: "本机" });
+        }
+        if (PMLOG.Audit && PMLOG.Audit.attachSessionId) PMLOG.Audit.attachSessionId(localSess, sid);
+        else localSess.auditSessionId = sid;
+      } catch (e) { /* ignore */ }
+      return localSess;
     },
     loadUsers: async function () {
       if (PMLOG.LocalUsers && PMLOG.LocalUsers.load) return PMLOG.LocalUsers.load();
@@ -207,6 +217,7 @@ window.PMLOG = window.PMLOG || {};
         return null;
       }
       await loadCloudUsers();
+      var prev = this.getSession() || {};
       return setLocalSession({
         username: profile.username,
         loginName: profile.loginName,
@@ -214,7 +225,8 @@ window.PMLOG = window.PMLOG || {};
         role: profile.role,
         name: profile.name,
         mustChangePassword: !!profile.mustChangePassword,
-        at: Date.now()
+        at: Date.now(),
+        auditSessionId: prev.auditSessionId || ""
       });
     },
     login: async function (username, password) {
@@ -246,15 +258,22 @@ window.PMLOG = window.PMLOG || {};
         throw new Error("账号未激活或未建档，请联系管理员");
       }
       await loadCloudUsers();
-      return setLocalSession({
+      var cloudSess = setLocalSession({
         username: profile.username,
         loginName: profile.loginName,
         userId: profile.id,
         role: profile.role,
         name: profile.name,
         mustChangePassword: !!profile.mustChangePassword,
-        at: Date.now()
+        at: Date.now(),
+        auditSessionId: data.session_id || ""
       });
+      try {
+        if (PMLOG.Audit && PMLOG.Audit.attachSessionId && data.session_id) {
+          PMLOG.Audit.attachSessionId(cloudSess, data.session_id);
+        }
+      } catch (e) { /* ignore */ }
+      return cloudSess;
     },
     loadUsers: async function () {
       return loadCloudUsers();

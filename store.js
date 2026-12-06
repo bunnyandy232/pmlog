@@ -33,6 +33,18 @@ window.PMLOG = window.PMLOG || {};
     if (p.actualEnd == null) p.actualEnd = "";
     if (p.projectDesc == null) p.projectDesc = "";
     if (p.projectRisk == null) p.projectRisk = "";
+    if (p.deptContact == null) p.deptContact = p.reqContact || "";
+    if (p.sysFuncDesc == null) p.sysFuncDesc = p.funcDesc || "";
+    if (p.sysGoLive == null) p.sysGoLive = "";
+    if (p.sysImportance == null) p.sysImportance = "";
+    if (p.buildMode == null) p.buildMode = "";
+    if (p.projectManager == null) p.projectManager = "";
+    if (p.sysStatus == null) p.sysStatus = "";
+    if (p.builderNature == null) p.builderNature = "";
+    if (p.opsOrgName == null) p.opsOrgName = "";
+    if (p.opsOrgNature == null) p.opsOrgNature = "";
+    if (p.dataSizeGb == null) p.dataSizeGb = "";
+    if (p.dbBrand == null) p.dbBrand = "";
     if (p.updatedAt == null || isNaN(Number(p.updatedAt))) p.updatedAt = 0;
     else p.updatedAt = Number(p.updatedAt);
     (p.tasks || []).forEach(function (t) {
@@ -774,6 +786,18 @@ window.PMLOG = window.PMLOG || {};
         reqContact: payload.reqContact || "",
         hasAnnualContract: payload.hasAnnualContract || "",
         systemNature: payload.systemNature || "",
+        deptContact: payload.deptContact || payload.reqContact || "",
+        sysFuncDesc: payload.sysFuncDesc || payload.funcDesc || "",
+        sysGoLive: payload.sysGoLive || "",
+        sysImportance: payload.sysImportance || "",
+        buildMode: payload.buildMode || "",
+        projectManager: payload.projectManager || "",
+        sysStatus: payload.sysStatus || "",
+        builderNature: payload.builderNature || "",
+        opsOrgName: payload.opsOrgName || "",
+        opsOrgNature: payload.opsOrgNature || "",
+        dataSizeGb: payload.dataSizeGb != null ? String(payload.dataSizeGb) : "",
+        dbBrand: payload.dbBrand || "",
         createdBy: createdBy,
         inbox: inbox,
         tasks: [],
@@ -814,7 +838,7 @@ window.PMLOG = window.PMLOG || {};
         } else {
           mergedIntoExisting += 1;
           // 用导入行补齐空字段（不覆盖已有非空值）
-          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk"].forEach(function (field) {
+          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk", "deptContact", "sysFuncDesc", "sysGoLive", "sysImportance", "buildMode", "projectManager", "sysStatus", "systemNature", "builderNature", "opsOrgName", "opsOrgNature", "dataSizeGb", "dbBrand"].forEach(function (field) {
             if (!p[field] && payload[field]) p[field] = payload[field];
           });
           function mergeIds(field) {

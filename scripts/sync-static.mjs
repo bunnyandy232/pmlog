@@ -17,6 +17,7 @@ const files = [
   "supabase-client.js",
   "admin-api.js",
   "admin-users.js",
+  "audit.js",
   "config.js"
 ];
 

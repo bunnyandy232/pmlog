@@ -988,6 +988,33 @@ body.is-employee .req-emp { display: inline; }
   min-height: 36px;
 }
 #mod-basic .person-tag { font-weight: 400; }
+.submod { margin-top: 8px; }
+.submod-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.submod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.submod-head .submod-title { margin: 0; }
+#mod-sys-info.is-collapsed .sys-info-body { display: none !important; }
+#mod-basic:not(.sys-open) #basic-form .sys-edit-block,
+#mod-basic:not(.sys-open) #basic-form .sys-edit-block ~ .form-row {
+  display: none;
+}
+#basic-form .submod-label {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+  padding-top: 4px;
+  border-bottom: 1px dashed var(--dash);
+}
 #basic-form.pf-grid-basic label { font-weight: 400; }
 @media (max-width: 1100px) {
   .info-grid-2x5, .info-grid-2x6, .info-grid-basic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
