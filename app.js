@@ -631,6 +631,7 @@
     document.getElementById("btn-logout").onclick = async function () {
       try {
         if (PMLOG.Audit && typeof PMLOG.Audit.logout === "function") PMLOG.Audit.logout();
+        await new Promise(function (r) { setTimeout(r, 400); });
       } catch (e0) { /* ignore */ }
       // 强制清本地会话；signOut 挂起时也不要卡住退出
       try {

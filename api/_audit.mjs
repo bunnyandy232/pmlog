@@ -78,10 +78,18 @@ export async function lookupCountry(ip) {
     : undefined;
   try {
     const res = await fetch(`https://ipapi.co/${encodeURIComponent(s)}/json/`, { signal: ctrl });
-    if (!res.ok) return "未知";
-    const j = await res.json();
-    return String(j.country_name || j.country || "").trim() || "未知";
-  } catch (e) {
-    return "未知";
-  }
+    if (res.ok) {
+      const j = await res.json();
+      const name = String(j.country_name || j.country || "").trim();
+      if (name && name !== "undefined") return name;
+    }
+  } catch (e) { /* try next */ }
+  try {
+    const res2 = await fetch(`http://ip-api.com/json/${encodeURIComponent(s)}?fields=status,country`, { signal: ctrl });
+    if (res2.ok) {
+      const j2 = await res2.json();
+      if (j2 && j2.status === "success" && j2.country) return String(j2.country);
+    }
+  } catch (e2) { /* ignore */ }
+  return "未知";
 }
