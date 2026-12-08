@@ -1510,10 +1510,17 @@
       if (!short) return { error: "缺少系统简称（未知系统请填写简称）" };
       return { name: name, short: short, known: !!hit };
     }
+    function parseTaskNature(raw) {
+      var s = cellStr(raw);
+      if (!s) return "";
+      if (s === "分派" || /assign/i.test(s)) return "assign";
+      if (s === "自建" || /self/i.test(s)) return "self";
+      return "";
+    }
     function buildImportPayload(row, actor) {
       var category = matchCategory(rowGet(row, ["项目类别"]));
       var name = cellStr(rowGet(row, ["项目名称"]));
-      var leadRaw = rowGet(row, ["牵头责任人"]);
+      var leadRaw = rowGet(row, ["项目牵头人", "牵头责任人"]);
       var lead = resolveUserIds(leadRaw);
       var sys = resolveSystemFromImport(
         rowGet(row, ["系统名称"]),
@@ -1526,10 +1533,10 @@
       if (sys.error) return { error: sys.error };
       if (!name) return { error: "缺少项目名称" };
       if (cellStr(leadRaw) && !lead.ids.length) {
-        return { error: "牵头责任人未匹配到系统人员" };
+        return { error: "项目牵头人未匹配到系统人员" };
       }
 
-      var collab = resolveUserIds(rowGet(row, ["协同责任人"]));
+      var collab = resolveUserIds(rowGet(row, ["项目协同人", "协同责任人"]));
       var leadIds = lead.ids.length ? lead.ids.slice() : (actor && actor.id ? [actor.id] : []);
       var overlapIds = (collab.ids || []).filter(function (id) {
         return leadIds.indexOf(id) >= 0;
@@ -1542,19 +1549,25 @@
         };
       }
       var warnings = [];
-      if (lead.unknown.length) warnings.push("未识别牵头：" + lead.unknown.join("、"));
-      if (collab.unknown.length) warnings.push("未识别协同：" + collab.unknown.join("、"));
+      if (lead.unknown.length) warnings.push("未识别项目牵头：" + lead.unknown.join("、"));
+      if (collab.unknown.length) warnings.push("未识别项目协同：" + collab.unknown.join("、"));
       if (dept.unknown.length) warnings.push("未识别系统管理部门：" + dept.unknown.join("、"));
       if (!sys.known) {
         try {
-          if (PMLOG.Store.upsertSystem) PMLOG.Store.upsertSystem(sys.name, sys.short);
+          if (PMLOG.Store.upsertSystem) {
+            PMLOG.Store.upsertSystem(sys.name, sys.short, {
+              sysDept: dept.text || deptRaw,
+              deptContact: cellStr(rowGet(row, ["管理部门对接人"])),
+              vendor: cellStr(rowGet(row, ["系统供应商", "厂商"]))
+            });
+          }
         } catch (err) {
           warnings.push("系统库写入失败：" + ((err && err.message) || String(err)));
         }
       }
 
-      var progressDesc = cellStr(rowGet(row, ["完成/计划描述", "完成情况描述"]));
-      var deliverable = cellStr(rowGet(row, ["交付物"]));
+      var progressDesc = cellStr(rowGet(row, ["任务完成/计划描述", "完成/计划描述", "完成情况描述"]));
+      var deliverable = cellStr(rowGet(row, ["任务交付物", "交付物"]));
       // 旧模板「预计目标描述」兼容：无交付物列时并入完成/计划描述
       var legacyTarget = cellStr(rowGet(row, ["预计目标描述", "目标描述"]));
       if (legacyTarget && !deliverable) {
@@ -1563,23 +1576,40 @@
           : ("预计目标：" + legacyTarget);
         progressDesc = [progressDesc, targetLine].filter(Boolean).join("\n");
       }
-      var matter = cellStr(rowGet(row, ["事项/功能"]));
-      var planEnd = parseDateCell(rowGet(row, ["计划完成时间"]));
+      var matter = cellStr(rowGet(row, ["任务事项/功能", "事项/功能"]));
+      var taskPlanStart = parseDateCell(rowGet(row, ["任务计划开始时间"]));
+      var planEnd = parseDateCell(rowGet(row, ["任务计划完成时间", "计划完成时间"]));
+      var natureRaw = rowGet(row, ["任务性质"]);
+      var nature = parseTaskNature(natureRaw);
+      var taskLeadRaw = rowGet(row, ["任务牵头人"]);
+      var taskLead = resolveUserIds(taskLeadRaw);
+      var taskCollab = resolveUserIds(rowGet(row, ["任务协同人"]));
       var initialTask = null;
-      if (matter || progressDesc || deliverable || planEnd) {
-        if (!matter) return { error: "填写了子任务相关列时，事项/功能为必填" };
-        if (!progressDesc) return { error: "填写了子任务相关列时，完成/计划描述为必填" };
+      if (matter || progressDesc || deliverable || planEnd || taskPlanStart || cellStr(natureRaw) || cellStr(taskLeadRaw)) {
+        if (!matter) return { error: "填写了任务相关列时，任务事项/功能为必填" };
+        if (!progressDesc) return { error: "填写了任务相关列时，任务完成/计划描述为必填" };
+        if (!nature) return { error: "填写了任务相关列时，任务性质须为「分派」或「自建」" };
+        if (!planEnd) return { error: "填写了任务相关列时，任务计划完成时间为必填" };
+        if (cellStr(taskLeadRaw) && !taskLead.ids.length) {
+          return { error: "任务牵头人未匹配到系统人员" };
+        }
+        if (taskLead.unknown.length) warnings.push("未识别任务牵头：" + taskLead.unknown.join("、"));
+        if (taskCollab.unknown.length) warnings.push("未识别任务协同：" + taskCollab.unknown.join("、"));
+        var taskLeadIds = taskLead.ids.length ? taskLead.ids.slice() : leadIds.slice();
+        var taskCollabIds = taskCollab.ids.length ? taskCollab.ids.slice() : [];
+        var taskOverlap = taskCollabIds.filter(function (id) { return taskLeadIds.indexOf(id) >= 0; });
+        if (taskOverlap.length) return { error: "任务协同人不能与任务牵头人重叠" };
         initialTask = {
           matter: matter,
           progressDesc: progressDesc,
           planEnd: planEnd,
-          planStart: planEnd || "",
+          planStart: taskPlanStart || planEnd || "",
           deliverable: deliverable,
           createdBy: actor && actor.id,
-          nature: (actor && (actor.role === "leader" || actor.role === "admin" || actor.username === "admin001")) ? "assign" : "self",
+          nature: nature,
           kind: "plan",
-          leadIds: leadIds.slice(),
-          collabIds: (collab.ids || []).slice()
+          leadIds: taskLeadIds,
+          collabIds: taskCollabIds
         };
       }
 
@@ -1592,8 +1622,14 @@
           systemShort: sys.short,
           leadIds: leadIds,
           collabIds: collab.ids,
+          planStart: parseDateCell(rowGet(row, ["项目计划开始时间"])),
+          planEnd: parseDateCell(rowGet(row, ["项目计划完成时间"])),
+          projectDesc: cellStr(rowGet(row, ["项目描述"])),
+          projectRisk: cellStr(rowGet(row, ["项目风险"])),
           sysDept: dept.text || deptRaw,
           reqDept: dept.text || deptRaw,
+          deptContact: cellStr(rowGet(row, ["管理部门对接人"])),
+          reqContact: cellStr(rowGet(row, ["管理部门对接人"])),
           vendor: cellStr(rowGet(row, ["系统供应商", "厂商"])),
           opsOwner: cellStr(rowGet(row, ["运维人员主岗"])),
           initialTask: initialTask
@@ -1701,6 +1737,7 @@
       var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
       var vendors = typeof vendorOptions === "function" ? vendorOptions() : (PMLOG.VENDORS || []).slice();
       var taskKinds = ["计划描述", "完成情况描述"];
+      var taskNatures = ["分派", "自建"];
       var wb = new ExcelJS.Workbook();
       wb.creator = "PMLog";
 
@@ -1709,11 +1746,11 @@
       [
         "PMLog 上传模板使用说明",
         "",
-        "本模板含三张数据表：任务、项目、系统。可按需填写后导入。",
-        "1. 勿改表头；带 * 为必填。",
+        "数据填写请在「导入数据」工作表：列顺序为任务 → 项目 → 系统，同一行填写一组关联信息。",
+        "1. 勿改表头；带 * 为必填（填写了任务相关列时，任务性质等任务字段亦必填）。",
         "2. 日期请按 年-月-日（YYYY-MM-DD），如 2026-12-31。",
         "3. 牵头人为单选；协同人可多选，多人用顿号「、」分隔。",
-        "4. 任务类型仅可选：计划描述 / 完成情况描述。",
+        "4. 任务性质仅可选：分派 / 自建；任务类型仅可选：计划描述 / 完成情况描述。",
         "5. 系统名称/简称可从名单选择；新系统请先在网站「新增系统」维护后再导入，或按名单外手填并保证简称一致。",
         "6. 系统管理部门为单选下拉；对接人/供应商可按系统反显字段手填。"
       ].forEach(function (t, i) {
@@ -1741,6 +1778,8 @@
       catSheet.state = "hidden";
       var kindSheet = writeListSheet("选项_任务类型", taskKinds);
       kindSheet.state = "hidden";
+      var natureSheet = writeListSheet("选项_任务性质", taskNatures);
+      natureSheet.state = "hidden";
       var shortSheet = wb.addWorksheet("系统简称名单");
       systems.forEach(function (s, i) { shortSheet.getCell(i + 1, 1).value = s.short || s.name || ""; });
       if (!systems.length) shortSheet.getCell(1, 1).value = "";
@@ -1804,79 +1843,65 @@
         }
       }
 
-      var taskHeaders = [
-        "任务事项/功能", "任务类型", "任务牵头人", "任务协同人",
-        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间"
+      // 单表：任务 → 项目 → 系统
+      var headers = [
+        "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
+        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间",
+        "项目类别", "项目名称", "项目牵头人", "项目协同人",
+        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险",
+        "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
       ];
-      var taskReq = {
-        "任务事项/功能": true, "任务类型": true, "任务牵头人": true,
-        "任务完成/计划描述": true, "任务计划开始时间": true, "任务计划完成时间": true
+      var requiredMap = {
+        "任务事项/功能": true, "任务性质": true, "任务类型": true, "任务牵头人": true,
+        "任务完成/计划描述": true, "任务计划开始时间": true, "任务计划完成时间": true,
+        "项目类别": true, "项目名称": true, "项目牵头人": true,
+        "项目计划开始时间": true, "项目计划完成时间": true,
+        "系统名称": true, "系统简称": true
       };
-      var taskSheet = wb.addWorksheet("任务");
-      styleHeader(taskSheet, taskHeaders, taskReq);
-      var tCol = {};
-      taskHeaders.forEach(function (h, i) { tCol[h] = i + 1; });
-      applyList(taskSheet, tCol["任务类型"], listFormula("选项_任务类型", taskKinds.length));
-      applyList(taskSheet, tCol["任务牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
-      applyList(taskSheet, tCol["任务协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
+      var dataSheet = wb.addWorksheet("导入数据");
+      styleHeader(dataSheet, headers, requiredMap);
+      var col = {};
+      headers.forEach(function (h, i) { col[h] = i + 1; });
+      applyList(dataSheet, col["任务性质"], listFormula("选项_任务性质", taskNatures.length));
+      applyList(dataSheet, col["任务类型"], listFormula("选项_任务类型", taskKinds.length));
+      applyList(dataSheet, col["任务牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
+      applyList(dataSheet, col["任务协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
         strict: false,
         promptTitle: "任务协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
-      applyDateCol(taskSheet, tCol["任务计划开始时间"], "任务计划开始时间");
-      applyDateCol(taskSheet, tCol["任务计划完成时间"], "任务计划完成时间");
-      taskSheet.getColumn(tCol["任务完成/计划描述"]).width = 28;
-      taskSheet.getColumn(tCol["任务协同人"]).width = 22;
-
-      var projHeaders = [
-        "项目类别", "项目名称", "项目牵头人", "项目协同人",
-        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险"
-      ];
-      var projReq = {
-        "项目类别": true, "项目名称": true, "项目牵头人": true,
-        "项目计划开始时间": true, "项目计划完成时间": true
-      };
-      var projSheet = wb.addWorksheet("项目");
-      styleHeader(projSheet, projHeaders, projReq);
-      var pCol = {};
-      projHeaders.forEach(function (h, i) { pCol[h] = i + 1; });
-      applyList(projSheet, pCol["项目类别"], listFormula("选项_项目类别", Math.max(categories.length, 1)));
-      applyList(projSheet, pCol["项目牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
-      applyList(projSheet, pCol["项目协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
+      applyDateCol(dataSheet, col["任务计划开始时间"], "任务计划开始时间");
+      applyDateCol(dataSheet, col["任务计划完成时间"], "任务计划完成时间");
+      applyList(dataSheet, col["项目类别"], listFormula("选项_项目类别", Math.max(categories.length, 1)));
+      applyList(dataSheet, col["项目牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
+      applyList(dataSheet, col["项目协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
         strict: false,
         promptTitle: "项目协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
-      applyDateCol(projSheet, pCol["项目计划开始时间"], "项目计划开始时间");
-      applyDateCol(projSheet, pCol["项目计划完成时间"], "项目计划完成时间");
-      projSheet.getColumn(pCol["项目描述"]).width = 28;
-      projSheet.getColumn(pCol["项目风险"]).width = 28;
-
-      var sysHeaders = [
-        "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
-      ];
-      var sysReq = { "系统名称": true, "系统简称": true };
-      var sysData = wb.addWorksheet("系统");
-      styleHeader(sysData, sysHeaders, sysReq);
-      var sCol = {};
-      sysHeaders.forEach(function (h, i) { sCol[h] = i + 1; });
-      applyList(sysData, sCol["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
+      applyDateCol(dataSheet, col["项目计划开始时间"], "项目计划开始时间");
+      applyDateCol(dataSheet, col["项目计划完成时间"], "项目计划完成时间");
+      applyList(dataSheet, col["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
         strict: false,
         promptTitle: "系统名称",
         prompt: "可从名单选择；新系统请先在网站「新增系统」维护。"
       });
-      applyList(sysData, sCol["系统简称"], listFormula("系统简称名单", Math.max(systems.length, 1)), {
+      applyList(dataSheet, col["系统简称"], listFormula("系统简称名单", Math.max(systems.length, 1)), {
         strict: false,
         promptTitle: "系统简称",
         prompt: "可从名单选择；新系统可手填。"
       });
-      applyList(sysData, sCol["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)));
-      applyList(sysData, sCol["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
+      applyList(dataSheet, col["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)));
+      applyList(dataSheet, col["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
         strict: false,
         promptTitle: "系统供应商",
         prompt: "可按系统反显手填，或从名单选择。"
       });
-      sysData.getColumn(sCol["系统名称"]).width = 36;
+      dataSheet.getColumn(col["任务完成/计划描述"]).width = 28;
+      dataSheet.getColumn(col["任务协同人"]).width = 22;
+      dataSheet.getColumn(col["项目描述"]).width = 28;
+      dataSheet.getColumn(col["项目风险"]).width = 28;
+      dataSheet.getColumn(col["系统名称"]).width = 36;
       return wb;
     }
 
@@ -3150,17 +3175,10 @@
     };
     var btnExportProjects = document.getElementById("btn-export-projects");
     if (btnExportProjects) btnExportProjects.onclick = function () {
-      var range = readPlanExportRangeOrAlert();
-      if (!range) return;
-      var list = exportList().filter(function (p) {
-        return inProjectPlanRange(p, range.start, range.end);
-      });
-      // 未设日期时导出全部项目
-      if (!range.start && !range.end) list = exportList();
-      var rows = buildProjectExportRows(list);
-      if (rows.length === 1) rows.push(["所选范围内暂无项目", "", "", "", "", "", "", "", "", ""]);
-      var suffix = (range.start || "all") + "_" + (range.end || "all");
-      downloadSheet(rows, "项目明细", "PM项目明细_" + suffix + ".xlsx");
+      // 计划完成日期筛选仅作用于导出任务；项目始终导出全量
+      var rows = buildProjectExportRows(exportList());
+      if (rows.length === 1) rows.push(["暂无项目数据", "", "", "", "", "", "", "", "", ""]);
+      downloadSheet(rows, "全量项目明细", "PM全量项目明细.xlsx");
     };
     var btnExportTasks = document.getElementById("btn-export-tasks");
     if (btnExportTasks) btnExportTasks.onclick = function () {
@@ -3170,8 +3188,8 @@
       if (rows.length === 1) {
         rows.push(["所选计划完成时间范围内暂无任务", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
       }
-      var suffix = (range.start || "") + "_" + (range.end || "");
-      downloadSheet(rows, "任务明细", "PM任务明细_" + suffix + ".xlsx");
+      var fileName = String(range.start || "") + "-" + String(range.end || "") + "PM任务明细.xlsx";
+      downloadSheet(rows, "任务明细", fileName);
     };
 
     /* ---------- 权限管理（沿用 prototypes 用户管理） ---------- */

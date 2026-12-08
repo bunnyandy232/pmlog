@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208f" />
+  <link rel="stylesheet" href="app.css?v=20261208g" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -276,10 +276,10 @@
             <div class="form-actions list-actions-main">
               <button type="button" class="btn btn-primary btn-emphasis" id="btn-open-new-system">新增系统</button>
               <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新增项目</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-systems" title="导出全量系统明细">导出系统</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-projects" title="导出项目明细">导出项目</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-systems" title="导出全量系统明细（不受日期筛选）">导出系统</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-projects" title="导出全量项目明细（不受日期筛选）">导出项目</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-export-tasks" title="按计划完成时间筛选导出任务">导出任务</button>
-              <label class="export-plan-range" title="筛选导出任务（依据任务计划完成时间）">
+              <label class="export-plan-range" title="仅作用于「导出任务」：按任务计划完成时间筛选">
                 <span>计划完成</span>
                 <input type="date" id="export-plan-start" />
                 <span class="range-sep">—</span>
@@ -601,14 +601,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208f" defer></script>
-  <script src="supabase-client.js?v=20261208f" defer></script>
-  <script src="data.js?v=20261208f" defer></script>
-  <script src="admin-users.js?v=20261208f" defer></script>
-  <script src="admin-api.js?v=20261208f" defer></script>
-  <script src="auth.js?v=20261208f" defer></script>
-  <script src="store.js?v=20261208f" defer></script>
-  <script src="audit.js?v=20261208f" defer></script>
-  <script src="app.js?v=20261208f" defer></script>
+  <script src="config.js?v=20261208g" defer></script>
+  <script src="supabase-client.js?v=20261208g" defer></script>
+  <script src="data.js?v=20261208g" defer></script>
+  <script src="admin-users.js?v=20261208g" defer></script>
+  <script src="admin-api.js?v=20261208g" defer></script>
+  <script src="auth.js?v=20261208g" defer></script>
+  <script src="store.js?v=20261208g" defer></script>
+  <script src="audit.js?v=20261208g" defer></script>
+  <script src="app.js?v=20261208g" defer></script>
 </body>
 </html>
