@@ -929,11 +929,14 @@ body.is-employee .req-emp { display: inline; }
 }
 .info-grid-2x5,
 .info-grid-2x6,
-.info-grid-basic,
-.info-grid-proj,
-.info-grid-sys {
+.info-grid-basic {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px 14px;
+}
+.info-grid-proj,
+.info-grid-sys {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 12px;
 }
 .info-grid-basic .info-item.span-2,
 .info-grid-proj .info-item.span-2,
@@ -1072,9 +1075,17 @@ body.is-employee .req-emp { display: inline; }
 .submod-head .submod-title { margin: 0; }
 #basic-form-proj.pf-grid-proj label,
 #basic-form-sys.pf-grid-sys label { font-weight: 400; }
+#mod-basic #basic-form-proj .req-label,
+#mod-basic #basic-form-sys .req-label {
+  color: var(--rose);
+  font-weight: 650;
+}
+@media (max-width: 1400px) {
+  .info-grid-proj, .info-grid-sys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1100px) {
-  .info-grid-2x5, .info-grid-2x6, .info-grid-basic,
-  .info-grid-proj, .info-grid-sys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .info-grid-2x5, .info-grid-2x6, .info-grid-basic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .info-grid-proj, .info-grid-sys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .info-grid-2x5, .info-grid-2x6, .info-grid-basic,
@@ -1097,9 +1108,9 @@ body.is-employee .req-emp { display: inline; }
 .info-item .k { font-size: 10.5px; color: var(--muted); font-weight: 650; }
 .info-item .v { font-size: 12.5px; font-weight: 600; color: var(--ink); word-break: break-word; line-height: 1.35; }
 .pf-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 12px; }
-.pf-grid-basic,
+.pf-grid-basic { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
 .pf-grid-proj,
-.pf-grid-sys { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.pf-grid-sys { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 12px; }
 .pf-grid-5 .full,
 .pf-grid-basic .full,
 .pf-grid-proj .full,
@@ -1127,9 +1138,13 @@ body.is-employee .req-emp { display: inline; }
 input.field-disabled:disabled {
   background: var(--disabled-bg) !important; color: var(--muted-field) !important; cursor: not-allowed;
 }
+@media (max-width: 1400px) {
+  .pf-grid-proj, .pf-grid-sys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1100px) {
   .pf-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pf-grid-basic, .pf-grid-proj, .pf-grid-sys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-grid-basic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-grid-proj, .pf-grid-sys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .pf-grid-5 { grid-template-columns: 1fr 1fr; }

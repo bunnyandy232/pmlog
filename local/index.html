@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208b" />
+  <link rel="stylesheet" href="app.css?v=20261208c" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -353,15 +353,15 @@
               </div>
             </div>
             <form id="basic-form-proj" class="pf-grid dense pf-grid-proj hidden" onsubmit="return false;">
-              <div class="form-row"><label for="d-category">项目类别 *</label><select id="d-category" required></select></div>
-              <div class="form-row"><label for="d-name">项目名称 *</label><input id="d-name" required /></div>
+              <div class="form-row"><label class="req-label" for="d-category">项目类别 *</label><select id="d-category" required></select></div>
+              <div class="form-row"><label class="req-label" for="d-name">项目名称 *</label><input id="d-name" required /></div>
               <div class="form-row">
-                <label>系统名称 *</label>
+                <label class="req-label">系统名称 *</label>
                 <div class="ms-select" id="d-system-name" data-placeholder="请选择或新建系统（可搜索）"></div>
               </div>
-              <div class="form-row"><label for="d-system-short">系统简称 *</label><input id="d-system-short" placeholder="选择已有系统自动带出，新建可手填" /></div>
+              <div class="form-row"><label class="req-label" for="d-system-short">系统简称 *</label><input id="d-system-short" placeholder="选择已有系统自动带出，新建可手填" /></div>
               <div class="form-row">
-                <label>项目牵头人 *</label>
+                <label class="req-label">项目牵头人 *</label>
                 <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
               </div>
               <div class="form-row">
@@ -369,7 +369,7 @@
                 <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协同人（可多选，可搜索）" data-select-all="1"></div>
               </div>
               <div class="form-row"><label for="d-plan-start">项目计划开始时间</label><input type="date" id="d-plan-start" /></div>
-              <div class="form-row"><label for="d-plan-end">项目计划完成时间 *</label><input type="date" id="d-plan-end" required /></div>
+              <div class="form-row"><label class="req-label" for="d-plan-end">项目计划完成时间 *</label><input type="date" id="d-plan-end" required /></div>
               <div class="form-row"><label for="d-actual-start">项目实际开始时间</label><input type="date" id="d-actual-start" /></div>
               <div class="form-row"><label for="d-actual-end">项目实际完成时间</label><input type="date" id="d-actual-end" /></div>
               <div class="form-row"><label>创建人</label><input id="d-creator" readonly class="readonly-field" /></div>
@@ -391,7 +391,6 @@
               <div class="info-item"><span class="k">系统简称</span><span class="v" id="v-system-short">—</span></div>
               <div class="info-item"><span class="k">系统管理部门</span><span class="v" id="v-sys-dept">—</span></div>
               <div class="info-item"><span class="k">管理部门对接人</span><span class="v" id="v-dept-contact">—</span></div>
-              <div class="info-item span-all"><span class="k">系统功能描述</span><span class="v" id="v-sys-func">—</span></div>
               <div class="info-item"><span class="k">系统上线日期</span><span class="v" id="v-sys-golive">—</span></div>
               <div class="info-item"><span class="k">授权用户数</span><span class="v" id="v-auth-users">—</span></div>
               <div class="info-item"><span class="k">年运维费用</span><span class="v" id="v-annual-ops">—</span></div>
@@ -405,18 +404,16 @@
               <div class="info-item"><span class="k">运维单位</span><span class="v" id="v-ops-org">—</span></div>
               <div class="info-item"><span class="k">数据存储量大小（GB）</span><span class="v" id="v-data-size">—</span></div>
               <div class="info-item"><span class="k">数据库品牌</span><span class="v" id="v-db-brand">—</span></div>
+              <div class="info-item span-all"><span class="k">系统功能描述</span><span class="v" id="v-sys-func">—</span></div>
             </div>
             <form id="basic-form-sys" class="pf-grid dense pf-grid-sys hidden" onsubmit="return false;">
-              <div class="form-row"><label>系统名称</label><input id="d-system-name-mirror" class="readonly-field" readonly /></div>
-              <div class="form-row"><label>系统简称</label><input id="d-system-short-mirror" class="readonly-field" readonly /></div>
+              <div class="form-row"><label class="req-label">系统名称 *</label><input id="d-system-name-mirror" class="readonly-field" readonly /></div>
+              <div class="form-row"><label class="req-label">系统简称 *</label><input id="d-system-short-mirror" class="readonly-field" readonly /></div>
               <div class="form-row">
                 <label>系统管理部门</label>
                 <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（可多选，可搜索）"></div>
               </div>
               <div class="form-row"><label for="d-dept-contact">管理部门对接人</label><input id="d-dept-contact" /></div>
-              <div class="form-row full"><label for="d-sys-func">系统功能描述</label>
-                <textarea id="d-sys-func" rows="2" placeholder="可选"></textarea>
-              </div>
               <div class="form-row"><label for="d-sys-golive">系统上线日期</label><input type="month" id="d-sys-golive" /></div>
               <div class="form-row"><label for="d-auth-users">授权用户数</label><input id="d-auth-users" /></div>
               <div class="form-row"><label for="d-annual-ops">年运维费用</label><input id="d-annual-ops" /></div>
@@ -433,6 +430,9 @@
               <div class="form-row"><label for="d-ops-org">运维单位</label><input id="d-ops-org" /></div>
               <div class="form-row"><label for="d-data-size">数据存储量大小（GB）</label><input id="d-data-size" inputmode="decimal" /></div>
               <div class="form-row"><label for="d-db-brand">数据库品牌</label><input id="d-db-brand" /></div>
+              <div class="form-row full"><label for="d-sys-func">系统功能描述</label>
+                <textarea id="d-sys-func" rows="2" placeholder="可选"></textarea>
+              </div>
             </form>
           </div>
         </section>
@@ -560,14 +560,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208b" defer></script>
-  <script src="supabase-client.js?v=20261208b" defer></script>
-  <script src="data.js?v=20261208b" defer></script>
-  <script src="admin-users.js?v=20261208b" defer></script>
-  <script src="admin-api.js?v=20261208b" defer></script>
-  <script src="auth.js?v=20261208b" defer></script>
-  <script src="store.js?v=20261208b" defer></script>
-  <script src="audit.js?v=20261208b" defer></script>
-  <script src="app.js?v=20261208b" defer></script>
+  <script src="config.js?v=20261208c" defer></script>
+  <script src="supabase-client.js?v=20261208c" defer></script>
+  <script src="data.js?v=20261208c" defer></script>
+  <script src="admin-users.js?v=20261208c" defer></script>
+  <script src="admin-api.js?v=20261208c" defer></script>
+  <script src="auth.js?v=20261208c" defer></script>
+  <script src="store.js?v=20261208c" defer></script>
+  <script src="audit.js?v=20261208c" defer></script>
+  <script src="app.js?v=20261208c" defer></script>
 </body>
 </html>
