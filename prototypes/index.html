@@ -8,10 +8,11 @@
     (function () {
       var base = "";
       if (location.protocol !== "file:") {
-        base = /\/prototypes(\/|$)/.test(location.pathname) ? "/prototypes/" : "/";
+        // 生产环境统一使用根路径，避免地址栏出现 /prototypes
+        base = "/";
       }
       window.PMLOG_BASE = base;
-      document.write('<link rel="stylesheet" href="' + base + 'app.css?v=20261124c">');
+      document.write('<link rel="stylesheet" href="' + base + 'app.css?v=20261124i">');
     })();
   </script>
 </head>
@@ -22,8 +23,8 @@
       <p class="lead" id="login-lead">技术部门工作日志与项目管理。账号由管理员分配，首次登录须修改密码。</p>
 
       <form id="login-form">
-        <label for="login-username">用户名</label>
-        <input id="login-username" name="username" autocomplete="username" required placeholder="请输入用户名" />
+        <label for="login-username">登录名</label>
+        <input id="login-username" name="username" autocomplete="username" required placeholder="姓名拼音首字母，如 lzy" />
         <label for="login-password">密码</label>
         <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="请输入密码" />
         <p class="form-error hidden" id="login-error"></p>
@@ -49,7 +50,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    document.write('<script src="' + (window.PMLOG_BASE || "") + 'config.js?v=20261124c"><\/script>');
+    document.write('<script src="' + (window.PMLOG_BASE || "") + 'config.js?v=20261124i"><\/script>');
   </script>
   <script>
     window.PMLOG_CONFIG = window.PMLOG_CONFIG || {
@@ -60,7 +61,7 @@
   <script>
     (function () {
       var base = window.PMLOG_BASE || "";
-      var v = "20261124c";
+      var v = "20261124i";
       ["data.js", "supabase-client.js", "auth.js"].forEach(function (f) {
         document.write('<script src="' + base + f + "?v=" + v + '"><\/script>');
       });
@@ -87,8 +88,7 @@
       }
 
       function enterApp() {
-        var base = window.PMLOG_BASE || "";
-        location.replace(base + "app.html");
+        location.replace((window.PMLOG_BASE === "/" ? "/app" : ((window.PMLOG_BASE || "") + "app.html")));
       }
 
       function showChange(username) {

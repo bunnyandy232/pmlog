@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208e" />
+  <link rel="stylesheet" href="app.css?v=20261208f" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -274,19 +274,22 @@
               </label>
             </div>
             <div class="form-actions list-actions-main">
-              <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新增项目</button>
               <button type="button" class="btn btn-primary btn-emphasis" id="btn-open-new-system">新增系统</button>
-              <button type="button" class="btn btn-primary btn-emphasis" id="btn-import-project" title="支持导入 xlsx">导入项目</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-download-import-template" title="下载导入模板">下载导入模板</button>
-              <input type="file" id="import-project-file" class="sr-only" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-detail" title="按计划完成时间筛选，导出全量字段">全量明细</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-week" title="按计划完成时间筛选导出周报">导出周报</button>
-              <label class="export-plan-range list-actions-trail" title="筛选全量明细与导出周报（依据子任务计划完成时间）">
+              <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新增项目</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-systems" title="导出全量系统明细">导出系统</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-projects" title="导出项目明细">导出项目</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-tasks" title="按计划完成时间筛选导出任务">导出任务</button>
+              <label class="export-plan-range" title="筛选导出任务（依据任务计划完成时间）">
                 <span>计划完成</span>
                 <input type="date" id="export-plan-start" />
                 <span class="range-sep">—</span>
                 <input type="date" id="export-plan-end" />
               </label>
+              <div class="list-actions-trail">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-download-import-template" title="下载上传用 Excel 模板">上传模板下载</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-import-project" title="按模板上传导入 xlsx">导入</button>
+                <input type="file" id="import-project-file" class="sr-only" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              </div>
             </div>
           </div>
           <div class="table-wrap">
@@ -365,7 +368,7 @@
               <div class="form-row"><label class="req-label" for="d-system-short">系统简称 *</label><input id="d-system-short" placeholder="选择已有系统自动带出，新建可手填" /></div>
               <div class="form-row">
                 <label class="req-label">项目牵头人 *</label>
-                <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
+                <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（单选，可搜索）"></div>
               </div>
               <div class="form-row">
                 <label>项目协同人</label>
@@ -414,7 +417,7 @@
               <div class="form-row"><label class="req-label">系统简称 *</label><input id="d-system-short-mirror" class="readonly-field" readonly /></div>
               <div class="form-row">
                 <label>系统管理部门</label>
-                <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（可多选，可搜索）"></div>
+                <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（单选，可搜索）"></div>
               </div>
               <div class="form-row"><label for="d-dept-contact">管理部门对接人</label><input id="d-dept-contact" /></div>
               <div class="form-row"><label for="d-sys-golive">系统上线日期</label><input type="month" id="d-sys-golive" /></div>
@@ -456,7 +459,7 @@
               <div class="form-row"><label for="st-kind">任务类型</label><input id="st-kind" class="readonly-field" readonly /></div>
               <div class="form-row">
                 <label>任务牵头人 *</label>
-                <div class="ms-select" id="st-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
+                <div class="ms-select" id="st-leads" data-picker="leads" data-placeholder="请选择牵头（单选，可搜索）"></div>
               </div>
               <div class="form-row">
                 <label>任务协同人</label>
@@ -468,8 +471,8 @@
               <div class="form-row"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
               <div class="form-row st-actual-end"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
-            <div class="form-row full"><label for="st-desc" id="st-desc-label">任务完成/计划描述</label>
-              <textarea id="st-desc" rows="6" class="subtask-desc" placeholder="可选"></textarea>
+            <div class="form-row full"><label class="req-label" for="st-desc" id="st-desc-label">任务完成/计划描述 *</label>
+              <textarea id="st-desc" rows="6" class="subtask-desc" placeholder="必填"></textarea>
             </div>
           </form>
         </section>
@@ -510,7 +513,7 @@
             <div class="form-row"><label class="req-label" for="n-name">项目名称 *</label><input id="n-name" required /></div>
             <div class="form-row">
               <label class="req-label">项目牵头人 *</label>
-              <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可搜索）"></div>
+              <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（单选，可搜索）"></div>
             </div>
             <div class="form-row">
               <label>项目协同人</label>
@@ -561,7 +564,7 @@
             </div>
             <div class="form-row">
               <label>系统管理部门</label>
-              <div class="ms-select" id="ns-sys-dept" data-placeholder="请选择部门（可搜索）"></div>
+              <div class="ms-select" id="ns-sys-dept" data-placeholder="请选择部门（单选，可搜索）"></div>
             </div>
             <div class="form-row"><label for="ns-dept-contact">管理部门对接人</label><input id="ns-dept-contact" /></div>
             <div class="form-row"><label for="ns-sys-golive">系统上线日期</label><input type="month" id="ns-sys-golive" /></div>
@@ -598,14 +601,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208e" defer></script>
-  <script src="supabase-client.js?v=20261208e" defer></script>
-  <script src="data.js?v=20261208e" defer></script>
-  <script src="admin-users.js?v=20261208e" defer></script>
-  <script src="admin-api.js?v=20261208e" defer></script>
-  <script src="auth.js?v=20261208e" defer></script>
-  <script src="store.js?v=20261208e" defer></script>
-  <script src="audit.js?v=20261208e" defer></script>
-  <script src="app.js?v=20261208e" defer></script>
+  <script src="config.js?v=20261208f" defer></script>
+  <script src="supabase-client.js?v=20261208f" defer></script>
+  <script src="data.js?v=20261208f" defer></script>
+  <script src="admin-users.js?v=20261208f" defer></script>
+  <script src="admin-api.js?v=20261208f" defer></script>
+  <script src="auth.js?v=20261208f" defer></script>
+  <script src="store.js?v=20261208f" defer></script>
+  <script src="audit.js?v=20261208f" defer></script>
+  <script src="app.js?v=20261208f" defer></script>
 </body>
 </html>

@@ -152,7 +152,10 @@ code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-si
   margin-left: 0;
 }
 .list-actions-main .list-actions-trail {
-  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 [data-theme="dark"] .btn-emphasis {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);

@@ -593,15 +593,20 @@
           };
         });
     }
-    /** 牵头/协同：同部门多选样式 + 模糊搜索；牵头/协同互斥 */
+    /** 牵头单选 / 协同多选；牵头/协同互斥 */
     function renderPeopleSelect(el, selectedIds) {
       if (!el) return;
       var role = el.getAttribute("data-picker") || "";
-      var scope = el.closest("form") || document;
-      var peer = role === "leads" ? scope.querySelector('.ms-select[data-picker="collabs"]')
-        : role === "collabs" ? scope.querySelector('.ms-select[data-picker="leads"]') : null;
-      renderMultiSelect(el, peopleSelectOptions(selectedIds || []), selectedIds || [], {
-        multiple: true,
+      var scope = el.closest("form") || el.closest(".page") || document;
+      var peer = role === "leads"
+        ? scope.querySelector('.ms-select[data-picker="collabs"]')
+        : role === "collabs"
+          ? scope.querySelector('.ms-select[data-picker="leads"]')
+          : null;
+      var ids = (selectedIds || []).slice();
+      if (role === "leads" && ids.length > 1) ids = [ids[0]];
+      renderMultiSelect(el, peopleSelectOptions(ids), ids, {
+        multiple: role !== "leads",
         searchable: true,
         selectAll: role === "collabs",
         clearTitle: role === "leads" ? "清空牵头" : "清空协同",
@@ -1097,6 +1102,7 @@
       if (hit.short) setVal("ns-system-short", hit.short);
       if (hit.sysDept) {
         renderMultiSelect(document.getElementById("ns-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], hit.sysDept || "", {
+          multiple: false,
           searchable: true,
           clearTitle: "清空部门"
         });
@@ -1155,6 +1161,7 @@
       });
       renderSystemSelect(document.getElementById("ns-system-name"), "", "ns-system-short", false);
       renderMultiSelect(document.getElementById("ns-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], "", {
+        multiple: false,
         searchable: true,
         clearTitle: "清空部门"
       });
@@ -1269,6 +1276,7 @@
       syncSystemMirrors();
       if (hit.sysDept) {
         renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], hit.sysDept || "", {
+          multiple: false,
           searchable: true,
           clearTitle: "清空部门"
         });
@@ -1692,88 +1700,80 @@
       var depts = (PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || []).slice();
       var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
       var vendors = typeof vendorOptions === "function" ? vendorOptions() : (PMLOG.VENDORS || []).slice();
-      var required = {
-        "项目类别": true,
-        "系统名称": true,
-        "项目名称": true
-      };
-      var headers = IMPORT_HEADERS.slice();
+      var taskKinds = ["计划描述", "完成情况描述"];
       var wb = new ExcelJS.Workbook();
       wb.creator = "PMLog";
 
       var guide = wb.addWorksheet("填写说明");
-      guide.getColumn(1).width = 96;
+      guide.getColumn(1).width = 100;
       [
-        "PMLog 全量项目导入模板使用说明",
+        "PMLog 上传模板使用说明",
         "",
-        "1. 在「导入数据」表按表头填写，勿改表头。填写完成后即可直接上传该文件导入。",
-        "2. 必填项（表头带*）：项目类别、系统名称、项目名称。",
-        "3. 系统名称可从「系统名单」下拉；已有系统可不填简称（自动匹配）；新建系统须同时填系统简称。",
-        "4. 牵头/协同责任人：下拉或顿号「、」分隔多人；协同不得与牵头重复。未填牵头时默认导入人为牵头。",
-        "5. 子任务相关列（事项/功能、完成/计划描述、交付物、计划完成时间）可留空；若填写，则事项/功能与完成/计划描述必填。",
-        "6. 计划完成时间请按 YYYY-MM-DD 填写（如 2026-12-31）；单元格已设该显示格式。",
-        "7. 系统管理部门可下拉选择，也可手动输入；多部门用中文顿号「、」分隔（名称建议与「部门名单」一致）。",
-        "8. 系统供应商可从「供应商名单」下拉选择，也可手动输入。",
-        "9. 创建人、创建时间由系统自动生成，导入时忽略表格中的这两列（模板仅作导出对齐）。"
+        "本模板含三张数据表：任务、项目、系统。可按需填写后导入。",
+        "1. 勿改表头；带 * 为必填。",
+        "2. 日期请按 年-月-日（YYYY-MM-DD），如 2026-12-31。",
+        "3. 牵头人为单选；协同人可多选，多人用顿号「、」分隔。",
+        "4. 任务类型仅可选：计划描述 / 完成情况描述。",
+        "5. 系统名称/简称可从名单选择；新系统请先在网站「新增系统」维护后再导入，或按名单外手填并保证简称一致。",
+        "6. 系统管理部门为单选下拉；对接人/供应商可按系统反显字段手填。"
       ].forEach(function (t, i) {
         var cell = guide.getCell(i + 1, 1);
         cell.value = t;
         cell.font = i === 0 ? { bold: true, size: 14 } : { size: 11 };
       });
 
-      var peopleSheet = wb.addWorksheet("人员名单");
-      people.forEach(function (name, i) { peopleSheet.getCell(i + 1, 1).value = name; });
-      if (!people.length) peopleSheet.getCell(1, 1).value = "";
-      var deptSheet = wb.addWorksheet("部门名单");
-      depts.forEach(function (name, i) { deptSheet.getCell(i + 1, 1).value = name; });
-      if (!depts.length) deptSheet.getCell(1, 1).value = "";
-      var vendorSheet = wb.addWorksheet("供应商名单");
-      vendors.forEach(function (name, i) { vendorSheet.getCell(i + 1, 1).value = name; });
-      if (!vendors.length) vendorSheet.getCell(1, 1).value = "";
+      function writeListSheet(name, values) {
+        var sh = wb.addWorksheet(name);
+        (values || []).forEach(function (v, i) { sh.getCell(i + 1, 1).value = v; });
+        if (!(values && values.length)) sh.getCell(1, 1).value = "";
+        return sh;
+      }
+      writeListSheet("人员名单", people);
+      writeListSheet("部门名单", depts);
+      writeListSheet("供应商名单", vendors);
       var sysSheet = wb.addWorksheet("系统名单");
       systems.forEach(function (s, i) {
         sysSheet.getCell(i + 1, 1).value = s.name;
         sysSheet.getCell(i + 1, 2).value = s.short || "";
       });
       if (!systems.length) sysSheet.getCell(1, 1).value = "";
-      var catSheet = wb.addWorksheet("选项_项目类别");
-      categories.forEach(function (v, i) { catSheet.getCell(i + 1, 1).value = v; });
-      if (!categories.length) catSheet.getCell(1, 1).value = "";
+      var catSheet = writeListSheet("选项_项目类别", categories);
       catSheet.state = "hidden";
+      var kindSheet = writeListSheet("选项_任务类型", taskKinds);
+      kindSheet.state = "hidden";
+      var shortSheet = wb.addWorksheet("系统简称名单");
+      systems.forEach(function (s, i) { shortSheet.getCell(i + 1, 1).value = s.short || s.name || ""; });
+      if (!systems.length) shortSheet.getCell(1, 1).value = "";
 
-      var sheet = wb.addWorksheet("导入数据");
-      headers.forEach(function (h, i) {
-        var cell = sheet.getCell(1, i + 1);
-        var isReq = !!required[h];
-        var isAuto = h === "创建人" || h === "创建时间";
-        cell.value = isReq ? h + "*" : (isAuto ? h + "（系统生成）" : h);
-        cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-        cell.fill = {
-          type: "pattern",
-          pattern: "solid",
-          fgColor: { argb: isReq ? "FFB45309" : (isAuto ? "FF64748B" : "FF0B6E71") }
-        };
-        sheet.getColumn(i + 1).width = Math.min(24, Math.max(12, h.length + 4));
-      });
-      sheet.getRow(1).height = 28;
-      sheet.views = [{ state: "frozen", ySplit: 1 }];
-
-      var colIndex = {};
-      headers.forEach(function (h, i) { colIndex[h] = i + 1; });
-      var rows = 80;
-      function applyList(col, formula, opts) {
+      function styleHeader(sheet, headers, requiredMap) {
+        headers.forEach(function (h, i) {
+          var cell = sheet.getCell(1, i + 1);
+          var isReq = !!requiredMap[h];
+          cell.value = isReq ? h + "*" : h;
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: isReq ? "FFB45309" : "FF0B6E71" }
+          };
+          sheet.getColumn(i + 1).width = Math.min(28, Math.max(12, String(h).length + 4));
+        });
+        sheet.getRow(1).height = 28;
+        sheet.views = [{ state: "frozen", ySplit: 1 }];
+      }
+      function applyList(sheet, col, formula, opts) {
         if (!col) return;
         opts = opts || {};
-        var strict = opts.strict !== false;
+        var rows = opts.rows || 80;
         for (var r = 2; r <= rows + 1; r++) {
           var dv = {
             type: "list",
             allowBlank: true,
             formulae: [formula],
-            showErrorMessage: strict,
+            showErrorMessage: opts.strict !== false,
             showInputMessage: !!opts.prompt
           };
-          if (strict) {
+          if (opts.strict !== false) {
             dv.errorTitle = "请选择列表中的值";
             dv.error = "请从下拉名单中选择，或留空。";
           }
@@ -1784,38 +1784,12 @@
           sheet.getCell(r, col).dataValidation = dv;
         }
       }
-      applyList(colIndex["项目类别"], listFormula("选项_项目类别", categories.length));
-      applyList(colIndex["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
-        strict: false,
-        promptTitle: "系统名称",
-        prompt: "可从名单选择；新建系统请手填，并同时填写系统简称。"
-      });
-      applyList(colIndex["牵头责任人"], listFormula("人员名单", Math.max(people.length, 1)));
-      applyList(colIndex["协同责任人"], listFormula("人员名单", Math.max(people.length, 1)), {
-        strict: false,
-        promptTitle: "协同责任人",
-        prompt: "可下拉选一人；多人请用中文顿号「、」分隔，姓名须与人员名单一致。"
-      });
-      // 系统管理部门：下拉可选，也可手动输入（含顿号多选）
-      applyList(colIndex["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)), {
-        strict: false,
-        promptTitle: "系统管理部门",
-        prompt: "可下拉选择；也可手动输入。多部门用顿号「、」分隔。"
-      });
-      // 系统供应商（L列）：下拉可选，也可手动输入
-      applyList(colIndex["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
-        strict: false,
-        promptTitle: "系统供应商",
-        prompt: "可从名单下拉选择；也可手动输入其他供应商。"
-      });
-
-      // 计划完成时间：统一 YYYY-MM-DD 显示，并提示填写格式
-      var planCol = colIndex["计划完成时间"];
-      if (planCol) {
-        sheet.getColumn(planCol).numFmt = "yyyy-mm-dd";
-        sheet.getColumn(planCol).width = 14;
-        for (var pr = 2; pr <= rows + 1; pr++) {
-          var planCell = sheet.getCell(pr, planCol);
+      function applyDateCol(sheet, col, title) {
+        if (!col) return;
+        sheet.getColumn(col).numFmt = "yyyy-mm-dd";
+        sheet.getColumn(col).width = 14;
+        for (var pr = 2; pr <= 81; pr++) {
+          var planCell = sheet.getCell(pr, col);
           planCell.numFmt = "yyyy-mm-dd";
           planCell.dataValidation = {
             type: "date",
@@ -1823,19 +1797,86 @@
             allowBlank: true,
             showErrorMessage: false,
             showInputMessage: true,
-            promptTitle: "计划完成时间",
+            promptTitle: title || "日期",
             prompt: "请按 YYYY-MM-DD 填写，例如 2026-12-31",
             formulae: [new Date(Date.UTC(2000, 0, 1)), new Date(Date.UTC(2099, 11, 31))]
           };
         }
       }
 
-      if (colIndex["协同责任人"]) sheet.getColumn(colIndex["协同责任人"]).width = 24;
-      if (colIndex["系统管理部门"]) sheet.getColumn(colIndex["系统管理部门"]).width = 26;
-      if (colIndex["系统供应商"]) sheet.getColumn(colIndex["系统供应商"]).width = 16;
-      if (colIndex["系统名称"]) sheet.getColumn(colIndex["系统名称"]).width = 36;
-      if (colIndex["完成/计划描述"]) sheet.getColumn(colIndex["完成/计划描述"]).width = 28;
-      if (colIndex["交付物"]) sheet.getColumn(colIndex["交付物"]).width = 22;
+      var taskHeaders = [
+        "任务事项/功能", "任务类型", "任务牵头人", "任务协同人",
+        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间"
+      ];
+      var taskReq = {
+        "任务事项/功能": true, "任务类型": true, "任务牵头人": true,
+        "任务完成/计划描述": true, "任务计划开始时间": true, "任务计划完成时间": true
+      };
+      var taskSheet = wb.addWorksheet("任务");
+      styleHeader(taskSheet, taskHeaders, taskReq);
+      var tCol = {};
+      taskHeaders.forEach(function (h, i) { tCol[h] = i + 1; });
+      applyList(taskSheet, tCol["任务类型"], listFormula("选项_任务类型", taskKinds.length));
+      applyList(taskSheet, tCol["任务牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
+      applyList(taskSheet, tCol["任务协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
+        strict: false,
+        promptTitle: "任务协同人",
+        prompt: "可下拉选一人；多人用顿号「、」分隔。"
+      });
+      applyDateCol(taskSheet, tCol["任务计划开始时间"], "任务计划开始时间");
+      applyDateCol(taskSheet, tCol["任务计划完成时间"], "任务计划完成时间");
+      taskSheet.getColumn(tCol["任务完成/计划描述"]).width = 28;
+      taskSheet.getColumn(tCol["任务协同人"]).width = 22;
+
+      var projHeaders = [
+        "项目类别", "项目名称", "项目牵头人", "项目协同人",
+        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险"
+      ];
+      var projReq = {
+        "项目类别": true, "项目名称": true, "项目牵头人": true,
+        "项目计划开始时间": true, "项目计划完成时间": true
+      };
+      var projSheet = wb.addWorksheet("项目");
+      styleHeader(projSheet, projHeaders, projReq);
+      var pCol = {};
+      projHeaders.forEach(function (h, i) { pCol[h] = i + 1; });
+      applyList(projSheet, pCol["项目类别"], listFormula("选项_项目类别", Math.max(categories.length, 1)));
+      applyList(projSheet, pCol["项目牵头人"], listFormula("人员名单", Math.max(people.length, 1)));
+      applyList(projSheet, pCol["项目协同人"], listFormula("人员名单", Math.max(people.length, 1)), {
+        strict: false,
+        promptTitle: "项目协同人",
+        prompt: "可下拉选一人；多人用顿号「、」分隔。"
+      });
+      applyDateCol(projSheet, pCol["项目计划开始时间"], "项目计划开始时间");
+      applyDateCol(projSheet, pCol["项目计划完成时间"], "项目计划完成时间");
+      projSheet.getColumn(pCol["项目描述"]).width = 28;
+      projSheet.getColumn(pCol["项目风险"]).width = 28;
+
+      var sysHeaders = [
+        "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
+      ];
+      var sysReq = { "系统名称": true, "系统简称": true };
+      var sysData = wb.addWorksheet("系统");
+      styleHeader(sysData, sysHeaders, sysReq);
+      var sCol = {};
+      sysHeaders.forEach(function (h, i) { sCol[h] = i + 1; });
+      applyList(sysData, sCol["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
+        strict: false,
+        promptTitle: "系统名称",
+        prompt: "可从名单选择；新系统请先在网站「新增系统」维护。"
+      });
+      applyList(sysData, sCol["系统简称"], listFormula("系统简称名单", Math.max(systems.length, 1)), {
+        strict: false,
+        promptTitle: "系统简称",
+        prompt: "可从名单选择；新系统可手填。"
+      });
+      applyList(sysData, sCol["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)));
+      applyList(sysData, sCol["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
+        strict: false,
+        promptTitle: "系统供应商",
+        prompt: "可按系统反显手填，或从名单选择。"
+      });
+      sysData.getColumn(sCol["系统名称"]).width = 36;
       return wb;
     }
 
@@ -1898,7 +1939,7 @@
           var url = URL.createObjectURL(blob);
           var a = document.createElement("a");
           a.href = url;
-          a.download = "PMLog项目导入模板.xlsx";
+          a.download = "PMLog上传模板.xlsx";
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -1906,8 +1947,8 @@
         }).catch(function (err) {
           // 回退：静态模板
           var a = document.createElement("a");
-          a.href = "/PMLog项目导入模板.xlsx";
-          a.download = "PMLog项目导入模板.xlsx";
+          a.href = "/PMLog上传模板.xlsx";
+          a.download = "PMLog上传模板.xlsx";
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -1980,7 +2021,7 @@
       var name = document.getElementById("n-name").value.trim();
       if (!name) return alert("项目名称为必填");
       var leadIds = readMsIds(document.getElementById("n-leads"));
-      if (!leadIds.length) return alert("请至少选择一位项目牵头人");
+      if (!leadIds.length) return alert("请选择项目牵头人");
       var collabIds = readMsIds(document.getElementById("n-collabs"));
       var overlap = collabIds.filter(function (id) { return leadIds.indexOf(id) >= 0; });
       if (overlap.length) return alert("项目协同人不能与项目牵头人重叠");
@@ -2193,6 +2234,7 @@
       setVal("d-creator", p.createdBy ? userName(p.createdBy) : "");
       setVal("d-created", p.createdAt);
       renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], p.sysDept || p.reqDept || "", {
+        multiple: false,
         searchable: true,
         clearTitle: "清空部门"
       });
@@ -2311,7 +2353,7 @@
       if (lab) lab.textContent = "任务完成/计划描述";
       var ta = document.getElementById("st-desc");
       if (ta) {
-        ta.placeholder = done ? "可选：填写完成情况描述" : "可选：填写计划描述";
+        ta.placeholder = done ? "必填：填写完成情况描述" : "必填：填写计划描述";
       }
     }
     function setTaskPanelCollapsed(collapsed) {
@@ -2348,7 +2390,7 @@
     function readSubtaskPeopleOrAlert() {
       var leadIds = readMsIds(document.getElementById("st-leads"));
       if (!leadIds.length) {
-        alert("请至少选择一位任务牵头人");
+        alert("请选择任务牵头人");
         return null;
       }
       var collabIds = readMsIds(document.getElementById("st-collabs"));
@@ -2518,7 +2560,7 @@
     document.getElementById("btn-save-basic").onclick = function () {
       if (!currentDetailId) return;
       var leadIds = readMsIds(document.getElementById("d-leads"));
-      if (!leadIds.length) return alert("请至少选择一位项目牵头人");
+      if (!leadIds.length) return alert("请选择项目牵头人");
       var name = document.getElementById("d-name").value.trim();
       if (!name) return alert("项目名称为必填");
       var systemName = readMultiSelect(document.getElementById("d-system-name")).trim();
@@ -2606,6 +2648,7 @@
       var editingDone = !!(editing && editing.kind === "done");
       try {
         if (editingSubtaskId && taskFormRestricted) {
+          if (!progressDesc) return alert("请填写任务完成/计划描述");
           PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {
             progressDesc: progressDesc,
             actualStart: actualStart,
@@ -2613,6 +2656,7 @@
             deliverable: deliverable || ""
           });
         } else if (editingSubtaskId && editingDone) {
+          if (!progressDesc) return alert("请填写任务完成/计划描述");
           PMLOG.Store.updateTask(currentDetailId, editingSubtaskId, {
             progressDesc: progressDesc,
             actualStart: actualStart,
@@ -2629,6 +2673,7 @@
           var planStart = String(document.getElementById("st-plan-start").value || "").trim();
           var planEnd = String(document.getElementById("st-plan-end").value || "").trim();
           if (!matterTrim) return alert("请填写任务事项/功能");
+          if (!progressDesc) return alert("请填写任务完成/计划描述");
           if (!planStart) return alert("请填写任务计划开始时间");
           if (!planEnd) return alert("请填写任务计划完成时间");
           var people = readSubtaskPeopleOrAlert();
@@ -2954,88 +2999,179 @@
       return out;
     }
 
-    function buildFullExportRows(list, start, end) {
-      var rows = [FULL_EXPORT_HEADERS.slice()];
-      function pushTaskRow(p, t) {
-        t = t || {};
-        // H/I 列与项目详情页子任务归档一致：完成/计划描述、交付物
+    function idsToNames(ids) {
+      return (ids || []).map(userName).filter(Boolean).join("、");
+    }
+    function buildSystemExportRows(list) {
+      var rows = [[
+        "所属项目", "系统名称", "系统简称", "系统管理部门", "管理部门对接人",
+        "系统功能描述", "系统上线日期", "授权用户数", "年运维费用", "系统重要性",
+        "建设方式", "项目经理", "运维人员", "系统状态", "系统性质",
+        "系统供应商", "运维单位", "数据存储量大小（GB）", "数据库品牌"
+      ]];
+      var seen = {};
+      (list || []).forEach(function (p) {
+        var name = String(p.systemName || "").trim();
+        if (!name) return;
+        var key = name + "||" + (p.name || "") + "||" + (p.id || "");
+        if (seen[key]) return;
+        seen[key] = true;
+        var hit = (PMLOG.Store.findSystem && PMLOG.Store.findSystem(name)) || {};
+        rows.push([
+          p.name || "",
+          name,
+          p.systemShort || hit.short || "",
+          p.sysDept || p.reqDept || hit.sysDept || "",
+          p.deptContact || p.reqContact || hit.deptContact || "",
+          p.sysFuncDesc || p.funcDesc || hit.sysFuncDesc || "",
+          p.sysGoLive || hit.sysGoLive || "",
+          p.authorizedUsers || hit.authorizedUsers || "",
+          p.annualOpsCost || hit.annualOpsCost || "",
+          p.sysImportance || hit.sysImportance || "",
+          p.buildMode || hit.buildMode || "",
+          p.projectManager || hit.projectManager || "",
+          p.opsOwner || hit.opsOwner || "",
+          p.sysStatus || hit.sysStatus || "",
+          p.systemNature || hit.systemNature || "",
+          p.vendor || hit.vendor || "",
+          p.opsOrgName || hit.opsOrgName || "",
+          p.dataSizeGb || hit.dataSizeGb || "",
+          p.dbBrand || hit.dbBrand || ""
+        ]);
+      });
+      var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || [];
+      systems.forEach(function (s) {
+        if (!s || !s.name) return;
+        var linked = (list || []).some(function (p) {
+          return String(p.systemName || "").trim() === String(s.name).trim();
+        });
+        if (linked) return;
+        rows.push([
+          "",
+          s.name || "",
+          s.short || "",
+          s.sysDept || "",
+          s.deptContact || "",
+          s.sysFuncDesc || "",
+          s.sysGoLive || "",
+          s.authorizedUsers || "",
+          s.annualOpsCost || "",
+          s.sysImportance || "",
+          s.buildMode || "",
+          s.projectManager || "",
+          s.opsOwner || "",
+          s.sysStatus || "",
+          s.systemNature || "",
+          s.vendor || "",
+          s.opsOrgName || "",
+          s.dataSizeGb || "",
+          s.dbBrand || ""
+        ]);
+      });
+      return rows;
+    }
+    function buildProjectExportRows(list) {
+      var rows = [[
+        "项目类别", "项目名称", "项目牵头人", "项目协同人",
+        "项目计划开始时间", "项目计划完成时间", "项目实际开始时间", "项目实际完成时间",
+        "项目描述", "项目风险"
+      ]];
+      (list || []).forEach(function (p) {
+        rows.push([
+          p.category || "",
+          p.name || "",
+          idsToNames(p.leadIds),
+          idsToNames(p.collabIds),
+          p.planStart || p.start || "",
+          p.planEnd || p.end || "",
+          p.actualStart || "",
+          p.actualEnd || "",
+          p.projectDesc || "",
+          p.projectRisk || ""
+        ]);
+      });
+      return rows;
+    }
+    function buildTaskExportRows(list, start, end) {
+      var rows = [[
+        "项目类别", "项目名称", "系统简称", "任务性质", "任务类型",
+        "任务事项/功能", "任务完成/计划描述", "任务交付物",
+        "任务牵头人", "任务协同人",
+        "任务计划开始时间", "任务计划完成时间", "任务实际开始时间", "任务实际完成时间",
+        "系统管理部门", "管理部门对接人"
+      ]];
+      function pushTask(p, t) {
         var leads = (t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
         var collabs = (t.collabIds && t.collabIds.length) ? t.collabIds : (p.collabIds || []);
         rows.push([
           p.category || "",
-          p.systemName || "",
-          p.systemShort || "",
           p.name || "",
-          leads.map(userName).join("、"),
-          collabs.map(userName).join("、"),
+          p.systemShort || "",
+          natureLabel(inferTaskNature(t)),
+          kindLabel(t.kind === "done" ? "done" : "plan"),
           t.matter || "",
           t.progressDesc || "",
           t.deliverable || "",
+          idsToNames(leads),
+          idsToNames(collabs),
+          t.planStart || t.startDate || "",
           t.planEnd || "",
+          t.actualStart || "",
+          t.actualEnd || "",
           p.sysDept || p.reqDept || "",
-          p.vendor || "",
-          p.opsOwner || "",
-          p.createdBy ? userName(p.createdBy) : "",
-          p.createdAt || ""
+          p.deptContact || p.reqContact || ""
         ]);
       }
-      var filtered = filterTasksByPlanRange(list, start, end);
-      // 无起止时不过滤（兼容清空）；有起止则只导出命中子任务
       var useFilter = !!(start || end);
       if (!useFilter) {
         (list || []).forEach(function (p) {
-          var tasks = visibleTasksOnProject(p);
-          if (!tasks.length) tasks = [{}];
-          tasks.forEach(function (t) { pushTaskRow(p, t); });
+          visibleTasksOnProject(p).forEach(function (t) { pushTask(p, t); });
         });
         return rows;
       }
-      filtered.forEach(function (item) {
-        item.tasks.forEach(function (t) { pushTaskRow(item.project, t); });
+      filterTasksByPlanRange(list, start, end).forEach(function (item) {
+        item.tasks.forEach(function (t) { pushTask(item.project, t); });
       });
       return rows;
     }
-    document.getElementById("btn-export-detail").onclick = function () {
-      var range = readPlanExportRangeOrAlert();
-      if (!range) return;
-      var rows = buildFullExportRows(exportList(), range.start, range.end);
-      if (rows.length === 1) {
-        rows.push(["", "", "", "所选计划完成时间范围内暂无数据", "", "", "", "", "", "", "", "", "", "", ""]);
-      }
-      var suffix = (range.start || "") + "_" + (range.end || "");
-      downloadSheet(rows, "全量明细", "PMLog全量明细_" + suffix + ".xlsx");
+    function inProjectPlanRange(p, start, end) {
+      var pe = String((p && (p.planEnd || p.end)) || "").trim();
+      if (!start && !end) return true;
+      if (!pe) return false;
+      if (start && pe < start) return false;
+      if (end && pe > end) return false;
+      return true;
+    }
+    var btnExportSystems = document.getElementById("btn-export-systems");
+    if (btnExportSystems) btnExportSystems.onclick = function () {
+      var rows = buildSystemExportRows(exportList());
+      if (rows.length === 1) rows.push(["暂无系统数据", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
+      downloadSheet(rows, "全量系统明细", "PM全量系统明细.xlsx");
     };
-
-    var btnExportWeek = document.getElementById("btn-export-week");
-    if (btnExportWeek) btnExportWeek.onclick = function () {
+    var btnExportProjects = document.getElementById("btn-export-projects");
+    if (btnExportProjects) btnExportProjects.onclick = function () {
       var range = readPlanExportRangeOrAlert();
       if (!range) return;
-      var rows = [[
-        "系统简称", "项目名称", "事项/功能", "完成/计划描述",
-        "交付物", "计划完成时间", "实际完成时间", "牵头责任人"
-      ]];
-      filterTasksByPlanRange(exportList(), range.start, range.end).forEach(function (item) {
-        var p = item.project;
-        item.tasks.forEach(function (t) {
-          var leadIds = (t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
-          var leads = leadIds.map(userName).filter(Boolean).join("、");
-          rows.push([
-            p.systemShort || "",
-            p.name || "",
-            t.matter || "",
-            t.progressDesc || "",
-            t.deliverable || "",
-            t.planEnd || "",
-            t.actualEnd || "",
-            leads
-          ]);
-        });
+      var list = exportList().filter(function (p) {
+        return inProjectPlanRange(p, range.start, range.end);
       });
+      // 未设日期时导出全部项目
+      if (!range.start && !range.end) list = exportList();
+      var rows = buildProjectExportRows(list);
+      if (rows.length === 1) rows.push(["所选范围内暂无项目", "", "", "", "", "", "", "", "", ""]);
+      var suffix = (range.start || "all") + "_" + (range.end || "all");
+      downloadSheet(rows, "项目明细", "PM项目明细_" + suffix + ".xlsx");
+    };
+    var btnExportTasks = document.getElementById("btn-export-tasks");
+    if (btnExportTasks) btnExportTasks.onclick = function () {
+      var range = readPlanExportRangeOrAlert();
+      if (!range) return;
+      var rows = buildTaskExportRows(exportList(), range.start, range.end);
       if (rows.length === 1) {
-        rows.push(["", "", "所选计划完成时间范围内暂无子任务", "", "", "", "", ""]);
+        rows.push(["所选计划完成时间范围内暂无任务", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
       }
       var suffix = (range.start || "") + "_" + (range.end || "");
-      downloadSheet(rows, "项目周报", "PMLog周报_" + suffix + ".xlsx");
+      downloadSheet(rows, "任务明细", "PM任务明细_" + suffix + ".xlsx");
     };
 
     /* ---------- 权限管理（沿用 prototypes 用户管理） ---------- */

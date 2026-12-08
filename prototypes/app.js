@@ -1,16 +1,18 @@
-/* PMLog app logic — Scheme A shell (Supabase-backed) */
+/* PMLog app — 项目管理 / 我的项目 v2 */
 (async function () {
   var bootError = document.createElement("div");
   bootError.style.cssText = "padding:24px;font-family:sans-serif;color:#b42318";
   var session = null;
+  function loginHref() {
+    return window.PMLOG_BASE === "/" ? "/" : ((window.PMLOG_BASE || "") + "index.html");
+  }
   function goLogin(msg) {
-    /* 不自动 location 跳转，避免与登录页互相重定向死循环；交给用户点击 */
     try { sessionStorage.setItem("pmlog_block_auto_enter", "1"); } catch (e) { /* ignore */ }
     document.body.innerHTML = "";
     bootError.innerHTML = "";
     bootError.appendChild(document.createTextNode(msg || "登录状态已失效。"));
     var link = document.createElement("a");
-    link.href = (window.PMLOG_BASE || "") + "index.html";
+    link.href = loginHref();
     link.textContent = "返回登录";
     link.style.marginLeft = "8px";
     bootError.appendChild(link);
@@ -18,7 +20,7 @@
   }
   try {
     if (!window.PMLOG_CONFIG || !PMLOG_CONFIG.supabaseAnonKey) {
-      throw new Error("缺少 Supabase anon key：请写入 .env.local 后执行 node scripts/write-config.mjs");
+      throw new Error("缺少 Supabase anon key");
     }
     session = await PMLOG.Auth.restoreSession();
     if (!session || !session.userId) {
@@ -26,7 +28,7 @@
       return;
     }
     if (session.mustChangePassword) {
-      location.replace((window.PMLOG_BASE || "") + "index.html");
+      location.replace(loginHref());
       return;
     }
     await PMLOG.Auth.loadUsers();
@@ -35,8 +37,7 @@
     return;
   }
 
-  var userId = session.userId;
-  var currentUser = PMLOG.userById(userId);
+  var currentUser = PMLOG.userById(session.userId);
   if (!currentUser) {
     await PMLOG.Auth.clearSession();
     goLogin("账号档案不存在或未激活。");
@@ -44,196 +45,112 @@
   }
   try { sessionStorage.removeItem("pmlog_block_auto_enter"); } catch (e) { /* ignore */ }
   localStorage.setItem("pmlog_user", currentUser.id);
-  var isLeader = currentUser.role === "leader";
 
-  var projects = [];
-  var milestones = [];
-  var logs = [];
+  var isSuperAdmin = currentUser.username === "admin001";
+  var isAdmin = isSuperAdmin || currentUser.role === "admin";
+  var isLeader = isAdmin || currentUser.role === "leader";
 
-  function syncFromStore() {
-    projects = PMLOG.Store.projects.slice();
-    milestones = PMLOG.Store.milestones.slice();
-    logs = PMLOG.Store.logs.slice();
-  }
-
+  var items = [];
+  function syncFromStore() { items = PMLOG.Store.items.slice(); }
   async function loadStore() {
     await PMLOG.Store.reload();
     syncFromStore();
   }
-  await loadStore();
+  try {
+    await loadStore();
+  } catch (err) {
+    var msg = (err && err.message) || String(err);
+    goLogin("业务数据加载失败（可能尚未执行 004_pm_v2.sql）：" + msg);
+    return;
+  }
 
   function today() {
     var d = new Date();
-    var m = String(d.getMonth() + 1).padStart(2, "0");
-    var day = String(d.getDate()).padStart(2, "0");
-    return d.getFullYear() + "-" + m + "-" + day;
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
   function pad(n) { return String(n).padStart(2, "0"); }
-  function formatDateTime(d) {
-    var week = ["日", "一", "二", "三", "四", "五", "六"][d.getDay()];
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
-      " 周" + week + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function tickClock() {
-    var el = document.getElementById("top-datetime");
-    if (el) el.textContent = formatDateTime(new Date());
-  }
-  tickClock();
-  setInterval(tickClock, 1000);
-
   function userName(id) {
     var u = PMLOG.userById(id);
     return u ? u.name : id;
   }
-  function projectOf(id) {
-    return projects.find(function (p) { return p.id === id; });
+  function assigneeText(item) {
+    var leads = (item.leadIds || []).map(userName);
+    var collabs = (item.collabIds || []).map(userName);
+    var parts = [];
+    if (leads.length) parts.push("牵头：" + leads.join("、"));
+    if (collabs.length) parts.push("协同：" + collabs.join("、"));
+    return parts.join("；") || "—";
   }
-  function urgencyOf(p) {
-    if (!p || !p.leadId) return null;
-    return p.urgencyByUser[p.leadId] || null;
+  function isMine(item) {
+    return (item.leadIds || []).indexOf(currentUser.id) >= 0
+      || (item.collabIds || []).indexOf(currentUser.id) >= 0;
   }
-  function quadrantOf(p) {
-    var imp = p.importance;
-    var urg = urgencyOf(p);
-    if (!imp || !urg) return "pending";
-    if (urg === "urgent" && imp === "important") return "q1";
-    if (urg === "urgent" && imp === "not_important") return "q2";
-    if (urg === "not_urgent" && imp === "important") return "q3";
-    return "q4";
+  function myItems() {
+    return items.filter(isMine);
   }
-  function impLabel(v) {
-    if (v === "important") return "重要";
-    if (v === "not_important") return "不重要";
-    return "未设定";
+  function itemById(id) {
+    return items.find(function (i) { return i.id === id; }) || null;
   }
-  function urgLabel(v) {
-    if (v === "urgent") return "紧急";
-    if (v === "not_urgent") return "不紧急";
-    return "未设定";
+  function seqSortKey(item) {
+    return item.seqMajor * 1000 + (item.seqMinor || 0);
   }
-  function myProjects() {
-    /* 项目中心：仅本人参与的项目；全员总览在监视模块 */
-    return projects.filter(function (p) {
-      return p.memberIds.indexOf(currentUser.id) >= 0;
-    });
-  }
-  function myLogs() {
-    return logs.filter(function (l) { return l.authorId === currentUser.id; })
-      .sort(function (a, b) {
-        return (b.date + b.time).localeCompare(a.date + a.time);
-      });
-  }
-  function isDone(p) {
-    return p && (p.status === "done" || (p.progress || 0) >= 100);
-  }
-  function isOverdue(p) {
-    return !isDone(p) && p.end < today() && (p.progress || 0) < 100;
-  }
-  function parseYmd(s) {
-    var p = String(s || "").split("-");
-    return new Date(+p[0], (+p[1] || 1) - 1, +p[2] || 1);
-  }
-  function toYmd(d) {
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-  }
-  function addDays(d, n) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    x.setDate(x.getDate() + n);
-    return x;
-  }
-  function startOfWeek(d) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    var day = x.getDay();
-    var diff = day === 0 ? -6 : 1 - day; /* 周一为一周开始 */
-    return addDays(x, diff);
-  }
-  /* kind: week|month|quarter|half|year|cyear */
-  function periodRange(kind) {
-    var now = parseYmd(today());
-    var start;
-    var end = now;
-    var label;
-    if (kind === "week") {
-      start = startOfWeek(now);
-      end = addDays(start, 6);
-      label = "本周";
-    } else if (kind === "month") {
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
-      end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      label = "本月";
-    } else if (kind === "quarter") {
-      var q = Math.floor(now.getMonth() / 3);
-      start = new Date(now.getFullYear(), q * 3, 1);
-      end = new Date(now.getFullYear(), q * 3 + 3, 0);
-      label = "本季";
-    } else if (kind === "half") {
-      start = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
-      label = "近半年";
-    } else if (kind === "year") {
-      start = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
-      label = "近一年";
-    } else if (kind === "cyear") {
-      start = new Date(now.getFullYear(), 0, 1);
-      end = new Date(now.getFullYear(), 11, 31);
-      label = "本年";
-    } else {
-      start = addDays(now, -6);
-      label = "近期";
+  function sortValue(item, key) {
+    switch (key) {
+      case "seq": return seqSortKey(item);
+      case "category": return item.category || "";
+      case "name": return item.name || "";
+      case "matter": return item.matter || "";
+      case "progressDesc": return item.progressDesc || "";
+      case "deliverable": return item.deliverable || "";
+      case "targetDesc": return item.targetDesc || "";
+      case "assignedAt": return item.assignedAt || "";
+      case "start": return item.start || "";
+      case "end": return item.end || "";
+      case "assignees": return assigneeText(item);
+      default: return "";
     }
-    return { start: toYmd(start), end: toYmd(end), label: label };
-  }
-  function inDateRange(dateStr, range) {
-    return dateStr >= range.start && dateStr <= range.end;
-  }
-  function escapeHtml(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
   }
 
-  /* Top bar + chrome */
-  document.title = "PMLog — " + currentUser.name;
-  document.getElementById("top-line").textContent = currentUser.line;
+  /* shell */
   document.getElementById("top-name").textContent = currentUser.name;
+  document.getElementById("top-line").textContent = currentUser.line || "—";
+  document.title = "PMLog — " + currentUser.name;
   document.getElementById("side-role").innerHTML =
-    "当前角色<br><strong>" + (isLeader ? "管理员/领导" : "普通员工") + " · " + currentUser.name + "</strong><br>" +
-    (isLeader ? "可查看全部员工" : "仅本人工作内容");
-  function updatePageChrome(section) {
-    if (section === "monitor") {
-      document.getElementById("page-title").textContent = "项目中心";
-      document.getElementById("page-subtitle").textContent = "项目总览 · 项目明细 · 日志明细";
-    } else {
-      document.getElementById("page-title").textContent = "我的工作";
-      document.getElementById("page-subtitle").textContent = isLeader
-        ? "本人系统项目与工作日志同屏维护；项目中心查看部门全貌。"
-        : "系统项目与工作日志同屏维护：跟进项目、记录日常/专项日志。";
-    }
-  }
-  document.getElementById("projects-intro").textContent = isLeader
-    ? "领导可新增维护系统项目并分配员工；多人时必须指定牵头人。重要度由领导设定。"
-    : "每位员工至少含 6 个系统项目与 5 条日常日志演示数据。牵头人可设定紧急度。";
+    "当前角色<br><strong>" +
+    (isSuperAdmin ? "特殊管理员" : (isAdmin ? "管理员" : (isLeader ? "领导" : "普通员工"))) +
+    "</strong><br>" +
+    (isLeader ? "项目管理看全员；我的项目维护本人承接项" : "仅本人项目与任务");
 
   document.querySelectorAll(".leader-only").forEach(function (el) {
     if (!isLeader) el.classList.add("hidden");
   });
-
-  /* Sidebar collapse */
-  var sidebar = document.getElementById("sidebar");
-  var sidebarToggle = document.getElementById("sidebar-toggle");
-  function applySidebarCollapsed(collapsed) {
-    sidebar.classList.toggle("collapsed", collapsed);
-    sidebarToggle.textContent = collapsed ? "展开" : "收起";
-    document.querySelectorAll(".nav-link").forEach(function (a) {
-      var full = a.getAttribute("data-full") || a.textContent.trim();
-      a.setAttribute("data-full", full);
-      a.textContent = collapsed ? (a.getAttribute("data-short") || full.slice(0, 2)) : full;
-    });
-    localStorage.setItem("pmlog_sidebar_collapsed", collapsed ? "1" : "0");
-  }
-  applySidebarCollapsed(localStorage.getItem("pmlog_sidebar_collapsed") === "1");
-  sidebarToggle.addEventListener("click", function () {
-    applySidebarCollapsed(!sidebar.classList.contains("collapsed"));
+  document.querySelectorAll(".admin-only").forEach(function (el) {
+    if (!isAdmin) el.classList.add("hidden");
   });
+
+  function tickClock() {
+    var el = document.getElementById("top-datetime");
+    if (!el) return;
+    var d = new Date();
+    var week = ["日", "一", "二", "三", "四", "五", "六"][d.getDay()];
+    el.textContent = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      " 周" + week + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  var sidebar = document.getElementById("sidebar");
+  var toggle = document.getElementById("sidebar-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      sidebar.classList.toggle("collapsed");
+      toggle.textContent = sidebar.classList.contains("collapsed") ? "展开" : "收起";
+    });
+  }
 
   function showSection(name, opts) {
     opts = opts || {};
@@ -243,111 +160,71 @@
     document.querySelectorAll(".nav-link").forEach(function (a) {
       a.classList.toggle("active", a.getAttribute("data-section") === name);
     });
-    if (!opts.keepHash) location.hash = "sec-" + name;
-    updatePageChrome(name);
+    var title = document.getElementById("page-title");
+    var sub = document.getElementById("page-subtitle");
+    if (name === "monitor") {
+      title.textContent = "项目管理";
+      sub.textContent = "全员系统项目与项目任务总览；新建/编辑/删除。";
+    } else if (name === "users") {
+      title.textContent = "用户管理";
+      sub.textContent = "管理员维护账号。";
+    } else {
+      title.textContent = "我的项目";
+      sub.textContent = "接收并维护本人名下的系统项目与项目任务。";
+    }
+    if (!opts.keepHash) location.hash = name === "work" ? "sec-work" : (name === "monitor" ? "sec-monitor" : "sec-users");
   }
-  function scrollToAnchor(id) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    setTimeout(function () {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 40);
-  }
-  document.querySelectorAll(".nav-link").forEach(function (a) {
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      showSection(a.getAttribute("data-section"));
-    });
-  });
-  document.querySelectorAll(".nav-anchor").forEach(function (a) {
+
+  document.querySelectorAll(".nav-link, .nav-anchor").forEach(function (a) {
     a.addEventListener("click", function (e) {
       e.preventDefault();
       var section = a.getAttribute("data-section");
+      if (section === "monitor" && !isLeader) return;
+      if (section === "users" && !isAdmin) return;
+      showSection(section);
       var anchor = a.getAttribute("data-anchor");
-      showSection(section, { keepHash: true });
-      location.hash = anchor || "";
-      scrollToAnchor(anchor);
+      if (anchor) {
+        setTimeout(function () {
+          var el = document.getElementById(anchor);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 50);
+      }
     });
   });
-  var rawHash = (location.hash || "").replace(/^#/, "");
-  var hash = rawHash.replace(/^sec-/, "");
+
+  var hash = (location.hash || "").replace(/^#/, "");
+  if (hash.indexOf("sec-") === 0) hash = hash.slice(4);
   if (hash === "monitor" && !isLeader) hash = "work";
-  if (hash === "projects" || hash === "logs") hash = "work";
-  if (rawHash.indexOf("mod-") === 0 && isLeader) {
-    showSection("monitor", { keepHash: true });
-    scrollToAnchor(rawHash);
-  } else {
-    showSection(hash === "monitor" || hash === "work" ? hash : (isLeader ? "monitor" : "work"));
+  if (hash === "users" && !isAdmin) hash = "work";
+  showSection(hash === "monitor" || hash === "users" || hash === "work" ? hash : (isLeader ? "monitor" : "work"), { keepHash: true });
+
+  async function refreshAll() {
+    await loadStore();
+    renderMgmt();
+    renderMine();
+    if (isAdmin) await renderUserAdmin();
   }
 
-  /* Monitor / 项目中心 */
-  var monitorSort = { key: "assignedAt", dir: -1 }; /* 默认按分配时间新→旧 */
-  var monitorExpanded = {};
-  var monitorFilterIds = [];
-  var monitorLogPeriod = "week";
-
-  function monitorDateRange() {
-    var startEl = document.getElementById("monitor-date-start");
-    var endEl = document.getElementById("monitor-date-end");
-    return {
-      start: startEl && startEl.value ? startEl.value : "",
-      end: endEl && endEl.value ? endEl.value : ""
-    };
-  }
-  function matchLeadFilter(p, filters) {
-    if (!filters.length) return true;
-    return filters.indexOf(p.leadId) >= 0;
-  }
-  /* 进行中项目是否落在筛选区间：计划周期与区间有交集 */
-  function projectOverlapsRange(p, range) {
-    if (!range.start && !range.end) return true;
-    var ps = p.start || p.assignedAt || "";
-    var pe = p.end || ps || "";
-    if (range.start && pe && pe < range.start) return false;
-    if (range.end && ps && ps > range.end) return false;
-    return true;
-  }
-  function completedInRange(p, range) {
-    if (!isDone(p)) return false;
-    var d = p.completedAt || p.end || "";
-    if (!d) return !range.start && !range.end;
-    if (range.start && d < range.start) return false;
-    if (range.end && d > range.end) return false;
-    return true;
-  }
-  function logInRange(l, range) {
-    if (range.start && l.date < range.start) return false;
-    if (range.end && l.date > range.end) return false;
-    return true;
-  }
-  /* 逾期：区间内未完成，且预计完成日早于筛选截止日（无截止日则相对今天） */
-  function overdueInBoard(p, range) {
-    if (isDone(p) || !p.end) return false;
-    if (!projectOverlapsRange(p, range)) return false;
-    var cutoff = range.end || today();
-    return p.end < cutoff;
+  /* ---------- shared table helpers ---------- */
+  function fillCategorySelect(sel, includeEmpty) {
+    if (!sel) return;
+    var opts = (includeEmpty ? "<option value=''>全部类别</option>" : "") +
+      PMLOG.CATEGORIES.map(function (c) {
+        return "<option value='" + escapeHtml(c) + "'>" + escapeHtml(c) + "</option>";
+      }).join("");
+    sel.innerHTML = opts;
   }
 
-  function selectedMonitorFilters() {
-    return Array.prototype.map.call(
-      document.querySelectorAll("#monitor-filter-users input:checked"),
-      function (el) { return el.value; }
-    );
-  }
-
-  function fillMonitorFilter() {
-    var box = document.getElementById("monitor-filter-users");
-    if (!box) return;
-    var employees = PMLOG.USERS.filter(function (u) { return u.role === "employee"; });
-    var selected = monitorFilterIds.slice();
+  function fillEmployeePicker(box, selected) {
+    selected = selected || [];
+    var employees = PMLOG.USERS.filter(function (u) {
+      return u.role === "employee" || u.role === "leader";
+    });
     var html = "";
     PMLOG.LINE_ORDER.forEach(function (line) {
-      if (line === "中心主管") return;
       var list = employees.filter(function (u) { return u.line === line; });
       if (!list.length) return;
-      html += "<div class='member-group'>" +
-        "<div class='member-group-title'>" + escapeHtml(line) + "</div>" +
-        "<div class='member-group-body'>";
+      html += "<div class='member-group'><div class='member-group-title'>" + escapeHtml(line) + "</div><div class='member-group-body'>";
       list.forEach(function (u) {
         var checked = selected.indexOf(u.id) >= 0 ? " checked" : "";
         html += "<label class='member-chip'><input type='checkbox' value='" + u.id + "'" + checked + ">" +
@@ -355,179 +232,602 @@
       });
       html += "</div></div>";
     });
-    box.innerHTML = html;
+    box.innerHTML = html || "<p class='muted'>暂无可选责任人</p>";
   }
 
-  function milestoneListHtml(projectId) {
-    var ms = milestones.filter(function (m) { return m.projectId === projectId; })
-      .sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
-    return "<ul class='ms-list'>" +
-      (ms.map(function (m) {
-        var tag = m.fromLog ? "专项日志" : "节点";
-        return "<li>" + m.date + " · " + escapeHtml(m.text) +
-          " <span class='muted'>（" + escapeHtml(userName(m.authorId)) + " · " + tag + "）</span></li>";
-      }).join("") || "<li class='muted'>暂无里程碑节点</li>") +
-      "</ul>";
+  function checkedIds(box) {
+    return Array.prototype.map.call(box.querySelectorAll("input:checked"), function (el) { return el.value; });
   }
 
-  function sortValue(p, key) {
-    switch (key) {
-      case "name": return p.name || "";
-      case "lead": return userName(p.leadId);
-      case "members": return (p.memberIds || []).map(userName).join("、");
-      case "importance": return p.importance || "";
-      case "urgency": return urgencyOf(p) || "";
-      case "quadrant": return quadrantOf(p);
-      case "start": return p.start || "";
-      case "end": return p.end || "";
-      case "assignedAt": return p.assignedAt || "";
-      case "status": return isDone(p) ? "1-done" : "0-active";
-      default: return "";
+  function itemRowHtml(item, opts) {
+    opts = opts || {};
+    var indent = item.itemType === "task" ? " class='is-task'" : "";
+    var nameCell = (item.itemType === "task" ? "<span class='task-indent'>↳ </span>" : "") +
+      "<span class='item-name'>" + escapeHtml(item.name) + "</span>" +
+      (item.itemType === "task" ? " <span class='pill pending'>任务</span>" : " <span class='pill q3'>项目</span>");
+    var actions = "";
+    if (opts.mgmt) {
+      actions = "<td>" +
+        "<button type='button' class='btn btn-ghost' data-edit-item='" + item.id + "'>编辑</button>" +
+        "<button type='button' class='btn btn-ghost' data-del-item='" + item.id + "'>删除</button>" +
+        "</td>";
     }
+    return "<tr id='item-row-" + item.id + "'" + indent + " data-item-id='" + item.id + "'>" +
+      "<td>" + escapeHtml(item.seqLabel) + "</td>" +
+      "<td>" + escapeHtml(item.category) + "</td>" +
+      "<td>" + nameCell + "</td>" +
+      "<td>" + escapeHtml(item.matter || "—") + "</td>" +
+      "<td>" + escapeHtml(item.progressDesc || "—") + "</td>" +
+      "<td>" + escapeHtml(item.deliverable || "—") + "</td>" +
+      "<td>" + escapeHtml(item.targetDesc || "—") + "</td>" +
+      "<td>" + (item.assignedAt || "—") + "</td>" +
+      "<td>" + (item.start || "—") + "</td>" +
+      "<td>" + (item.end || "—") + "</td>" +
+      "<td>" + escapeHtml(assigneeText(item)) + "</td>" +
+      actions +
+      "</tr>";
   }
 
-  function renderMonitor() {
-    if (!isLeader) return;
-    var filters = monitorFilterIds;
-    var range = monitorDateRange();
-    var scoped = projects.filter(function (p) { return matchLeadFilter(p, filters); });
-    var list = scoped.slice();
-    list.sort(function (a, b) {
-      var va = sortValue(a, monitorSort.key);
-      var vb = sortValue(b, monitorSort.key);
-      if (va < vb) return -1 * monitorSort.dir;
-      if (va > vb) return 1 * monitorSort.dir;
-      return 0;
+  function sortList(list, sortState) {
+    return list.slice().sort(function (a, b) {
+      var va = sortValue(a, sortState.key);
+      var vb = sortValue(b, sortState.key);
+      if (va < vb) return -1 * sortState.dir;
+      if (va > vb) return 1 * sortState.dir;
+      return seqSortKey(a) - seqSortKey(b);
     });
+  }
 
-    var activeInRange = scoped.filter(function (p) {
-      return !isDone(p) && projectOverlapsRange(p, range);
+  function bindSortable(tableId, sortState, onChange) {
+    var table = document.getElementById(tableId);
+    if (!table || table._sortBound) return;
+    table._sortBound = true;
+    table.querySelector("thead").addEventListener("click", function (e) {
+      var th = e.target.closest("th.sortable");
+      if (!th) return;
+      var key = th.getAttribute("data-sort");
+      if (sortState.key === key) sortState.dir *= -1;
+      else { sortState.key = key; sortState.dir = 1; }
+      onChange();
     });
-    var q1Active = activeInRange.filter(function (p) { return quadrantOf(p) === "q1"; });
-    var doneInRange = scoped.filter(function (p) { return completedInRange(p, range); });
-    var logsScoped = logs.filter(function (l) {
-      if (filters.length && filters.indexOf(l.authorId) < 0) return false;
-      return logInRange(l, range);
-    });
-    var overdueBoard = scoped.filter(function (p) { return overdueInBoard(p, range); });
+  }
 
-    var kpiQ1 = document.getElementById("kpi-q1");
-    if (kpiQ1) kpiQ1.textContent = String(q1Active.length);
-    document.getElementById("kpi-projects").textContent = String(activeInRange.length);
-    var kpiDone = document.getElementById("kpi-done");
-    if (kpiDone) kpiDone.textContent = String(doneInRange.length);
-    document.getElementById("kpi-logs").textContent = String(logsScoped.length);
-    document.getElementById("kpi-overdue").textContent = String(overdueBoard.length);
-
-    document.querySelectorAll("#monitor-project-table th.sortable").forEach(function (th) {
+  function paintSortHeaders(tableId, sortState) {
+    document.querySelectorAll("#" + tableId + " th.sortable").forEach(function (th) {
       th.classList.remove("asc", "desc");
-      if (th.getAttribute("data-sort") === monitorSort.key) {
-        th.classList.add(monitorSort.dir === 1 ? "asc" : "desc");
+      if (th.getAttribute("data-sort") === sortState.key) {
+        th.classList.add(sortState.dir === 1 ? "asc" : "desc");
       }
     });
+  }
 
-    document.getElementById("monitor-project-body").innerHTML = list.map(function (p) {
-      var q = quadrantOf(p);
-      var open = !!monitorExpanded[p.id];
-      return "<tr class='mon-main" + (open ? " is-open" : "") + "' data-project-id='" + p.id + "'>" +
-        "<td><button type='button' class='mon-name-btn' data-toggle-ms='" + p.id + "'>" +
-          "<span class='mon-caret' aria-hidden='true'>" + (open ? "▾" : "▸") + "</span>" +
-          escapeHtml(p.name) +
-          (isOverdue(p) ? ' <span class="pill danger">逾期</span>' : "") +
-        "</button></td>" +
-        "<td>" + escapeHtml(userName(p.leadId)) + "</td>" +
-        "<td>" + p.memberIds.map(userName).map(escapeHtml).join("、") + "</td>" +
-        "<td>" + impLabel(p.importance) + "</td>" +
-        "<td>" + urgLabel(urgencyOf(p)) + "</td>" +
-        "<td><span class='pill " + q + "'>" + PMLOG.quadrantLabel[q] + "</span></td>" +
-        "<td>" + (p.start || "—") + "</td>" +
-        "<td>" + (p.end || "—") + "</td>" +
-        "<td>" + (p.assignedAt || "—") + "</td>" +
-        "<td>" + (isDone(p)
-          ? "<span class='pill done'>已完成</span>" +
-            (p.completedAt ? "<div class='muted' style='font-size:11px;margin-top:4px'>" + p.completedAt + "</div>" : "")
-          : "<span class='pill pending'>进行中</span>") + "</td>" +
-        "<td><button type='button' class='btn btn-ghost mon-edit-btn' data-edit-project='" + p.id + "'>编辑</button></td>" +
-        "</tr>" +
-        "<tr class='mon-ms-row" + (open ? "" : " hidden") + "' data-ms-for='" + p.id + "'>" +
-        "<td colspan='11'><div class='mon-ms-panel'>" +
-          "<div class='mon-ms-head'>" +
-            "<span>里程碑节点 · " + escapeHtml(p.name) + "</span>" +
-            "<span class='muted'>对接人 " + escapeHtml(p.contact || "—") +
-            " · 计划 " + (p.start || "—") + " — " + (p.end || "—") + "</span>" +
-          "</div>" +
-          milestoneListHtml(p.id) +
-        "</div></td></tr>";
-    }).join("") || "<tr><td colspan='11' class='muted'>无匹配项目</td></tr>";
-
-    var logRange = periodRange(monitorLogPeriod);
-    var logRows = logs.slice().sort(function (a, b) {
-      return (b.date + b.time).localeCompare(a.date + a.time);
-    }).filter(function (l) {
-      if (filters.length && filters.indexOf(l.authorId) < 0) return false;
-      return inDateRange(l.date, logRange);
-    }).slice(0, 50);
-    document.getElementById("monitor-log-body").innerHTML = logRows.map(function (l) {
-      var proj = l.projectId ? projectOf(l.projectId) : null;
+  function exportItems(list, filename) {
+    if (!list.length) { alert("暂无导出数据"); return; }
+    var headers = ["序号", "项目类别", "项目名称", "事项/功能", "完成情况描述", "交付物", "预计目标描述", "项目分配时间", "计划开始时间", "计划完成时间", "责任人"];
+    function cell(v) {
+      return "<td>" + String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</td>";
+    }
+    var rows = list.map(function (item) {
       return "<tr>" +
-        "<td>" + l.date + " " + l.time + "</td>" +
-        "<td>" + escapeHtml(userName(l.authorId)) + "</td>" +
-        "<td>" + (l.type === "special" ? "专项" : "日常") +
-          (proj ? " · " + escapeHtml(proj.name) : "") + "</td>" +
-        "<td>" + escapeHtml(l.content) + "</td>" +
-        "</tr>";
-    }).join("") || "<tr><td colspan='4' class='muted'>" + logRange.label + "暂无日志</td></tr>";
-
-    document.querySelectorAll("#monitor-log-period .period-tab").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-period") === monitorLogPeriod);
-    });
+        cell(item.seqLabel) + cell(item.category) + cell(item.name) +
+        cell(item.matter) + cell(item.progressDesc) + cell(item.deliverable) +
+        cell(item.targetDesc) + cell(item.assignedAt) + cell(item.start) +
+        cell(item.end) + cell(assigneeText(item)) + "</tr>";
+    }).join("");
+    var html = "<html><head><meta charset='UTF-8'></head><body><table border='1'><thead><tr>" +
+      headers.map(function (h) { return "<th>" + h + "</th>"; }).join("") +
+      "</tr></thead><tbody>" + rows + "</tbody></table></body></html>";
+    var blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  fillMonitorFilter();
-  var filterBox = document.getElementById("monitor-filter-users");
-  if (filterBox) {
-    filterBox.addEventListener("change", function () {
-      monitorFilterIds = selectedMonitorFilters();
-      renderMonitor();
-    });
+  /* ---------- 项目管理 ---------- */
+  var mgmtSort = { key: "seq", dir: 1 };
+  var mgmtFilter = { category: "", text: "" };
+
+  function openMgmtForm(kind, item) {
+    document.getElementById("mgmt-form-wrap").classList.remove("hidden");
+    document.getElementById("mf-kind").value = kind;
+    document.getElementById("mf-id").value = item ? item.id : "";
+    document.getElementById("mgmt-form-title").textContent =
+      (item ? "编辑" : "新增") + (kind === "task" ? "项目任务" : "系统项目");
+    document.getElementById("mf-name-label").textContent = kind === "task" ? "任务名称" : "项目名称";
+    document.getElementById("mf-parent-row").classList.toggle("hidden", kind !== "task");
+    fillCategorySelect(document.getElementById("mf-category"), false);
+    var parentSel = document.getElementById("mf-parent");
+    parentSel.innerHTML = PMLOG.Store.projects().map(function (p) {
+      return "<option value='" + p.id + "'>" + escapeHtml(p.seqLabel + " · " + p.name) + "</option>";
+    }).join("") || "<option value=''>暂无系统项目</option>";
+    if (item) {
+      document.getElementById("mf-category").value = item.category;
+      document.getElementById("mf-name").value = item.name;
+      document.getElementById("mf-assigned").value = item.assignedAt || today();
+      document.getElementById("mf-start").value = item.start || item.assignedAt || today();
+      if (kind === "task" && item.parentId) parentSel.value = item.parentId;
+      fillEmployeePicker(document.getElementById("mf-leads"), item.leadIds);
+      fillEmployeePicker(document.getElementById("mf-collabs"), item.collabIds);
+    } else {
+      document.getElementById("mf-name").value = "";
+      document.getElementById("mf-assigned").value = today();
+      document.getElementById("mf-start").value = today();
+      fillEmployeePicker(document.getElementById("mf-leads"), []);
+      fillEmployeePicker(document.getElementById("mf-collabs"), []);
+    }
+    document.getElementById("mgmt-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  var periodBox = document.getElementById("monitor-log-period");
-  if (periodBox) {
-    periodBox.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-period]");
-      if (!btn) return;
-      monitorLogPeriod = btn.getAttribute("data-period");
-      renderMonitor();
-    });
+
+  function closeMgmtForm() {
+    document.getElementById("mgmt-form-wrap").classList.add("hidden");
   }
-  ["monitor-date-start", "monitor-date-end"].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.addEventListener("change", renderMonitor);
+
+  document.getElementById("mf-assigned").addEventListener("change", function () {
+    var start = document.getElementById("mf-start");
+    if (!start.dataset.touched) start.value = this.value;
   });
-  var filtersReset = document.getElementById("monitor-filters-reset");
-  if (filtersReset) {
-    filtersReset.addEventListener("click", function () {
-      var s = document.getElementById("monitor-date-start");
-      var e = document.getElementById("monitor-date-end");
-      if (s) s.value = "";
-      if (e) e.value = "";
-      monitorFilterIds = [];
-      fillMonitorFilter();
-      renderMonitor();
+  document.getElementById("mf-start").addEventListener("change", function () {
+    this.dataset.touched = "1";
+  });
+
+  document.getElementById("btn-mgmt-new-project").addEventListener("click", function () {
+    openMgmtForm("project", null);
+  });
+  document.getElementById("btn-mgmt-new-task").addEventListener("click", function () {
+    if (!PMLOG.Store.projects().length) {
+      alert("请先新增系统项目，再创建项目任务");
+      return;
+    }
+    openMgmtForm("task", null);
+  });
+  document.getElementById("mgmt-form-cancel").addEventListener("click", closeMgmtForm);
+  document.getElementById("mgmt-form-cancel-2").addEventListener("click", closeMgmtForm);
+
+  document.getElementById("mgmt-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var kind = document.getElementById("mf-kind").value;
+    var id = document.getElementById("mf-id").value || null;
+    var payload = {
+      category: document.getElementById("mf-category").value,
+      name: document.getElementById("mf-name").value.trim(),
+      assignedAt: document.getElementById("mf-assigned").value,
+      start: document.getElementById("mf-start").value,
+      leadIds: checkedIds(document.getElementById("mf-leads")),
+      collabIds: checkedIds(document.getElementById("mf-collabs"))
+    };
+    if (!payload.name) return;
+    if (!payload.leadIds.length && !payload.collabIds.length) {
+      alert("请至少选择一名责任人");
+      return;
+    }
+    try {
+      if (kind === "task") {
+        payload.parentId = document.getElementById("mf-parent").value;
+        if (!payload.parentId) { alert("请选择上级系统项目"); return; }
+        var existing = id ? itemById(id) : null;
+        if (existing) {
+          payload.matter = existing.matter;
+          payload.progressDesc = existing.progressDesc;
+          payload.deliverable = existing.deliverable;
+          payload.targetDesc = existing.targetDesc;
+          payload.end = existing.end;
+        }
+        await PMLOG.Store.upsertTask(payload, id);
+      } else {
+        var existingP = id ? itemById(id) : null;
+        if (existingP) {
+          payload.matter = existingP.matter;
+          payload.progressDesc = existingP.progressDesc;
+          payload.deliverable = existingP.deliverable;
+          payload.targetDesc = existingP.targetDesc;
+          payload.end = existingP.end;
+        }
+        await PMLOG.Store.upsertProject(payload, id);
+      }
+      closeMgmtForm();
+      await refreshAll();
+    } catch (err) {
+      alert("保存失败：" + (err.message || String(err)));
+    }
+  });
+
+  function filteredMgmtList() {
+    var list = PMLOG.Store.treeRows(items);
+    if (mgmtFilter.category) {
+      list = list.filter(function (i) { return i.category === mgmtFilter.category; });
+    }
+    var q = (mgmtFilter.text || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter(function (i) {
+        return [i.name, i.matter, i.progressDesc, i.deliverable, i.targetDesc, assigneeText(i)]
+          .join(" ").toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    return sortList(list, mgmtSort);
+  }
+
+  function renderMgmt() {
+    if (!isLeader) return;
+    document.getElementById("kpi-projects").textContent = String(PMLOG.Store.projects().length);
+    document.getElementById("kpi-tasks").textContent = String(PMLOG.Store.tasks().length);
+    var team = PMLOG.USERS.filter(function (u) {
+      return u.active !== false && (u.role === "leader" || u.role === "employee");
+    });
+    document.getElementById("kpi-team").textContent = String(team.length);
+
+    fillCategorySelect(document.getElementById("mgmt-filter-category"), true);
+    document.getElementById("mgmt-filter-category").value = mgmtFilter.category || "";
+    document.getElementById("mgmt-filter-text").value = mgmtFilter.text || "";
+
+    var list = filteredMgmtList();
+    paintSortHeaders("mgmt-table", mgmtSort);
+    document.getElementById("mgmt-body").innerHTML = list.map(function (i) {
+      return itemRowHtml(i, { mgmt: true });
+    }).join("") || "<tr><td colspan='12' class='muted'>暂无项目</td></tr>";
+  }
+
+  bindSortable("mgmt-table", mgmtSort, renderMgmt);
+  document.getElementById("mgmt-filter-category").addEventListener("change", function () {
+    mgmtFilter.category = this.value;
+    renderMgmt();
+  });
+  document.getElementById("mgmt-filter-text").addEventListener("input", function () {
+    mgmtFilter.text = this.value;
+    renderMgmt();
+  });
+  document.getElementById("mgmt-filter-reset").addEventListener("click", function () {
+    mgmtFilter = { category: "", text: "" };
+    renderMgmt();
+  });
+  document.getElementById("btn-export-mgmt").addEventListener("click", function () {
+    exportItems(filteredMgmtList(), "项目明细_" + today() + ".xls");
+  });
+  document.getElementById("mgmt-body").addEventListener("click", async function (e) {
+    var edit = e.target.closest("[data-edit-item]");
+    var del = e.target.closest("[data-del-item]");
+    if (edit) {
+      var item = itemById(edit.getAttribute("data-edit-item"));
+      if (!item) return;
+      openMgmtForm(item.itemType, item);
+      return;
+    }
+    if (del) {
+      var id = del.getAttribute("data-del-item");
+      var it = itemById(id);
+      if (!it) return;
+      if (!confirm("确认删除「" + it.seqLabel + " " + it.name + "」？" + (it.itemType === "project" ? "其下任务将一并删除。" : ""))) return;
+      try {
+        await PMLOG.Store.deleteItem(id);
+        await refreshAll();
+      } catch (err) {
+        alert("删除失败：" + (err.message || String(err)));
+      }
+    }
+  });
+
+  /* ---------- 我的项目 ---------- */
+  var mineSort = { key: "seq", dir: 1 };
+  var calCursor = new Date();
+  calCursor.setDate(1);
+
+  function renderMineCalendar() {
+    var y = calCursor.getFullYear();
+    var m = calCursor.getMonth();
+    document.getElementById("mine-cal-title").textContent = y + "年" + (m + 1) + "月 · " + currentUser.name;
+    var byDate = {};
+    myItems().forEach(function (item) {
+      if (!item.end) return;
+      if (!byDate[item.end]) byDate[item.end] = [];
+      byDate[item.end].push(item);
+    });
+    var firstDow = new Date(y, m, 1).getDay();
+    var startOffset = (firstDow + 6) % 7;
+    var daysInMonth = new Date(y, m + 1, 0).getDate();
+    var html = "<div class='cal-grid cal-head'>" +
+      ["一", "二", "三", "四", "五", "六", "日"].map(function (d) { return "<div>" + d + "</div>"; }).join("") +
+      "</div><div class='cal-grid'>";
+    var todayStr = today();
+    for (var i = 0; i < startOffset; i++) html += "<div class='cal-cell empty'></div>";
+    for (var day = 1; day <= daysInMonth; day++) {
+      var ds = y + "-" + pad(m + 1) + "-" + pad(day);
+      var list = byDate[ds] || [];
+      var dow = new Date(y, m, day).getDay();
+      var weekend = dow === 0 || dow === 6;
+      var past = ds < todayStr;
+      var cls = "cal-cell" + (weekend ? " weekend" : "") + (past ? " past" : "") + (ds === todayStr ? " today" : "");
+      if (list.length) cls += " has-log";
+      html += "<button type='button' class='" + cls + "' data-cal-date='" + ds + "'" +
+        (list.length ? "" : " disabled") + ">" +
+        "<span class='cal-day" + (weekend ? " weekend-num" : "") + "'>" + day + "</span>" +
+        (list.length ? "<span class='cal-dot'></span><span class='cal-count'>" + list.length + "项</span>" : "") +
+        "</button>";
+    }
+    html += "</div>";
+    document.getElementById("mine-calendar").innerHTML = html;
+    document.getElementById("mine-cal-popup").classList.add("hidden");
+  }
+
+  document.getElementById("mine-cal-prev").addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() - 1);
+    renderMineCalendar();
+  });
+  document.getElementById("mine-cal-next").addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() + 1);
+    renderMineCalendar();
+  });
+  document.getElementById("mine-cal-today").addEventListener("click", function () {
+    calCursor = new Date();
+    calCursor.setDate(1);
+    renderMineCalendar();
+  });
+  document.getElementById("mine-calendar").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-cal-date]");
+    if (!btn || btn.disabled) return;
+    var ds = btn.getAttribute("data-cal-date");
+    var list = myItems().filter(function (i) { return i.end === ds; });
+    var popup = document.getElementById("mine-cal-popup");
+    if (!list.length) {
+      popup.classList.add("hidden");
+      return;
+    }
+    popup.innerHTML = "<div class='cal-popup-title'>" + ds + " 计划完成</div><ul>" +
+      list.map(function (i) {
+        return "<li><button type='button' class='cal-jump' data-jump-item='" + i.id + "'>" +
+          escapeHtml(i.seqLabel + " · " + i.name) + "</button></li>";
+      }).join("") + "</ul>";
+    popup.classList.remove("hidden");
+  });
+  document.getElementById("mine-cal-popup").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-jump-item]");
+    if (!btn) return;
+    jumpToMineItem(btn.getAttribute("data-jump-item"));
+  });
+
+  function jumpToMineItem(id) {
+    showSection("work");
+    var row = document.getElementById("item-row-" + id);
+    if (!row) {
+      renderMine();
+      row = document.getElementById("item-row-" + id);
+    }
+    if (!row) return;
+    row.classList.add("is-flash");
+    try { row.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) { row.scrollIntoView(true); }
+    setTimeout(function () { row.classList.remove("is-flash"); }, 1400);
+    var sel = document.getElementById("mq-item");
+    if (sel) {
+      sel.value = id;
+      fillQuickForm(id);
+    }
+    document.getElementById("mine-cal-popup").classList.add("hidden");
+  }
+
+  function fillQuickForm(id) {
+    var item = itemById(id);
+    if (!item) return;
+    document.getElementById("mq-matter").value = item.matter || "";
+    document.getElementById("mq-progress").value = item.progressDesc || "";
+    document.getElementById("mq-deliverable").value = item.deliverable || "";
+    document.getElementById("mq-target").value = item.targetDesc || "";
+    document.getElementById("mq-end").value = item.end || "";
+  }
+
+  function renderMineQuick() {
+    var sel = document.getElementById("mq-item");
+    var list = PMLOG.Store.treeRows(myItems());
+    var prev = sel.value;
+    sel.innerHTML = list.map(function (i) {
+      return "<option value='" + i.id + "'>" + escapeHtml(i.seqLabel + " · " + i.name) + "</option>";
+    }).join("") || "<option value=''>暂无承接项</option>";
+    if (prev && list.some(function (i) { return i.id === prev; })) sel.value = prev;
+    if (sel.value) fillQuickForm(sel.value);
+  }
+
+  document.getElementById("mq-item").addEventListener("change", function () {
+    fillQuickForm(this.value);
+  });
+  document.getElementById("mine-quick-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var id = document.getElementById("mq-item").value;
+    if (!id) return;
+    try {
+      await PMLOG.Store.updateAssigneeFields(id, {
+        matter: document.getElementById("mq-matter").value.trim(),
+        progressDesc: document.getElementById("mq-progress").value.trim(),
+        deliverable: document.getElementById("mq-deliverable").value.trim(),
+        targetDesc: document.getElementById("mq-target").value.trim(),
+        end: document.getElementById("mq-end").value || null
+      });
+      await refreshAll();
+      alert("已保存");
+    } catch (err) {
+      alert("保存失败：" + (err.message || String(err)));
+    }
+  });
+
+  function renderMineTable() {
+    var list = sortList(PMLOG.Store.treeRows(myItems()), mineSort);
+    paintSortHeaders("mine-table", mineSort);
+    document.getElementById("mine-body").innerHTML = list.map(function (i) {
+      return itemRowHtml(i, { mgmt: false });
+    }).join("") || "<tr><td colspan='11' class='muted'>暂无本人项目/任务</td></tr>";
+  }
+
+  function renderMine() {
+    renderMineCalendar();
+    renderMineQuick();
+    renderMineTable();
+  }
+
+  bindSortable("mine-table", mineSort, renderMineTable);
+  document.getElementById("btn-export-mine").addEventListener("click", function () {
+    exportItems(PMLOG.Store.treeRows(myItems()), "我的项目_" + currentUser.name + "_" + today() + ".xls");
+  });
+
+  /* ---------- users (admin) ---------- */
+  var adminUsers = [];
+  function roleLabel(role, username) {
+    if (username === "admin001") return "特殊管理员";
+    if (role === "admin") return "管理员";
+    if (role === "leader") return "领导";
+    return "员工";
+  }
+  function isAdminAccount(u) {
+    return !!u && (u.username === "admin001" || u.role === "admin");
+  }
+  function canManageUser(u) {
+    if (!u) return false;
+    if (isSuperAdmin) return true;
+    return !isAdminAccount(u);
+  }
+  function fillUserLineOptions() {
+    var sel = document.getElementById("uf-line");
+    if (!sel) return;
+    sel.innerHTML = (PMLOG.LINE_ORDER || []).map(function (line) {
+      return "<option value='" + escapeHtml(line) + "'>" + escapeHtml(line) + "</option>";
+    }).join("");
+  }
+  function openUserForm(u) {
+    if (u && !canManageUser(u)) { alert("无权编辑该账号"); return; }
+    document.getElementById("user-form-wrap").classList.remove("hidden");
+    document.getElementById("user-form-title").textContent = u ? "编辑用户" : "新增用户";
+    document.getElementById("uf-id").value = u ? u.id : "";
+    var roleSel = document.getElementById("uf-role");
+    var lockSuper = !!(u && u.username === "admin001");
+    if (lockSuper) roleSel.innerHTML = "<option value='admin'>特殊管理员</option>";
+    else if (isSuperAdmin) {
+      roleSel.innerHTML = "<option value='employee'>员工</option><option value='leader'>领导</option><option value='admin'>管理员</option>";
+    } else {
+      roleSel.innerHTML = "<option value='employee'>员工</option><option value='leader'>领导</option>";
+    }
+    roleSel.value = u ? (u.username === "admin001" ? "admin" : u.role) : "employee";
+    roleSel.disabled = lockSuper;
+    document.getElementById("uf-username").value = u ? u.username : "";
+    document.getElementById("uf-username").disabled = lockSuper;
+    document.getElementById("uf-name").value = u ? u.display_name : "";
+    document.getElementById("uf-login").value = u ? (u.login_name || u.loginName || "") : "";
+    document.getElementById("uf-login").disabled = lockSuper;
+    fillUserLineOptions();
+    document.getElementById("uf-line").value = u ? (u.line || PMLOG.LINE_ORDER[0]) : PMLOG.LINE_ORDER[0];
+    var pwdRow = document.getElementById("uf-password-row");
+    var pwd = document.getElementById("uf-password");
+    if (u) { pwdRow.classList.add("hidden"); pwd.required = false; pwd.value = ""; }
+    else { pwdRow.classList.remove("hidden"); pwd.required = true; pwd.value = "Pmlog@123"; }
+  }
+  async function renderUserAdmin() {
+    if (!isAdmin || !PMLOG.AdminApi) return;
+    var body = document.getElementById("user-admin-body");
+    try {
+      var res = await PMLOG.AdminApi.list();
+      adminUsers = res.users || [];
+      body.innerHTML = adminUsers.map(function (u) {
+        var status = u.active ? "<span class='pill q3'>启用</span>" : "<span class='pill danger'>停用</span>";
+        var manage = canManageUser(u);
+        var actions = manage
+          ? "<button type='button' class='btn btn-ghost' data-user-edit='" + u.id + "'>编辑</button>" +
+            "<button type='button' class='btn btn-ghost' data-user-reset='" + u.id + "'>重置密码</button>" +
+            (u.username === "admin001" ? "" :
+              "<button type='button' class='btn btn-ghost' data-user-active='" + u.id + "' data-next='" + (u.active ? "0" : "1") + "'>" +
+              (u.active ? "停用" : "启用") + "</button>" +
+              "<button type='button' class='btn btn-ghost' data-user-del='" + u.id + "'>删除</button>")
+          : "<span class='muted'>无权操作</span>";
+        return "<tr><td><strong>" + escapeHtml(u.login_name || "—") + "</strong></td>" +
+          "<td class='muted'>" + escapeHtml(u.username) + "</td>" +
+          "<td>" + escapeHtml(u.display_name) + "</td>" +
+          "<td>" + roleLabel(u.role, u.username) + "</td>" +
+          "<td>" + escapeHtml(u.line || "—") + "</td>" +
+          "<td>" + status + "</td>" +
+          "<td>" + (u.must_change_password ? "待改密" : "已改密") + "</td>" +
+          "<td class='user-actions'>" + actions + "</td></tr>";
+      }).join("") || "<tr><td colspan='8' class='muted'>暂无用户</td></tr>";
+    } catch (err) {
+      body.innerHTML = "<tr><td colspan='8' class='muted'>加载失败：" + escapeHtml(err.message || String(err)) + "</td></tr>";
+    }
+  }
+  if (isAdmin) {
+    fillUserLineOptions();
+    document.getElementById("btn-user-new").addEventListener("click", function () { openUserForm(null); });
+    document.getElementById("uf-cancel").addEventListener("click", function () {
+      document.getElementById("user-form-wrap").classList.add("hidden");
+    });
+    document.getElementById("user-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var id = document.getElementById("uf-id").value;
+      var payload = {
+        username: document.getElementById("uf-username").value.trim().toLowerCase(),
+        loginName: document.getElementById("uf-login").value.trim().toLowerCase(),
+        displayName: document.getElementById("uf-name").value.trim(),
+        line: document.getElementById("uf-line").value,
+        role: document.getElementById("uf-role").value
+      };
+      try {
+        if (id) {
+          payload.id = id;
+          if (payload.username === "admin001") payload.role = "admin";
+          await PMLOG.AdminApi.update(payload);
+        } else {
+          payload.password = document.getElementById("uf-password").value;
+          await PMLOG.AdminApi.create(payload);
+        }
+        document.getElementById("user-form-wrap").classList.add("hidden");
+        await PMLOG.Auth.loadUsers();
+        await renderUserAdmin();
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    });
+    document.getElementById("user-admin-body").addEventListener("click", async function (e) {
+      var btn = e.target.closest("[data-user-edit],[data-user-reset],[data-user-active],[data-user-del]");
+      if (!btn) return;
+      var id = btn.getAttribute("data-user-edit") || btn.getAttribute("data-user-reset") ||
+        btn.getAttribute("data-user-active") || btn.getAttribute("data-user-del");
+      var u = adminUsers.find(function (x) { return x.id === id; });
+      if (!u || !canManageUser(u)) return;
+      try {
+        if (btn.getAttribute("data-user-edit")) { openUserForm(u); return; }
+        if (btn.getAttribute("data-user-reset")) {
+          var pwd = prompt("临时密码（至少 6 位）", "Pmlog@123");
+          if (!pwd) return;
+          await PMLOG.AdminApi.resetPassword(id, pwd);
+          alert("已重置");
+          await renderUserAdmin();
+          return;
+        }
+        if (btn.getAttribute("data-user-active")) {
+          var next = btn.getAttribute("data-next") === "1";
+          if (!confirm(next ? "确认启用？" : "确认停用？")) return;
+          await PMLOG.AdminApi.setActive(id, next);
+          await renderUserAdmin();
+          return;
+        }
+        if (btn.getAttribute("data-user-del")) {
+          if (!confirm("确认删除用户？")) return;
+          await PMLOG.AdminApi.remove(id);
+          await PMLOG.Auth.loadUsers();
+          await renderUserAdmin();
+        }
+      } catch (err) {
+        alert(err.message || String(err));
+      }
     });
   }
 
-  /* Back to top */
+  document.getElementById("btn-logout").addEventListener("click", async function () {
+    if (PMLOG.Auth) await PMLOG.Auth.clearSession();
+    location.replace(loginHref());
+  });
+
   var backTop = document.getElementById("btn-back-top");
   var scrollRoot = document.querySelector(".main");
-  function currentScrollY() {
-    var mainY = scrollRoot ? scrollRoot.scrollTop : 0;
-    var winY = window.scrollY || document.documentElement.scrollTop || 0;
-    return Math.max(mainY, winY);
-  }
   function updateBackTop() {
     if (!backTop) return;
-    backTop.classList.toggle("visible", currentScrollY() > 240);
+    var y = Math.max(scrollRoot ? scrollRoot.scrollTop : 0, window.scrollY || 0);
+    backTop.classList.toggle("visible", y > 240);
   }
   if (backTop) {
     backTop.addEventListener("click", function () {
@@ -537,637 +837,6 @@
   }
   if (scrollRoot) scrollRoot.addEventListener("scroll", updateBackTop, { passive: true });
   window.addEventListener("scroll", updateBackTop, { passive: true });
-  updateBackTop();
 
-  var monitorTable = document.getElementById("monitor-project-table");
-  if (monitorTable) {
-    monitorTable.querySelector("thead").addEventListener("click", function (e) {
-      var th = e.target.closest("th.sortable");
-      if (!th) return;
-      var key = th.getAttribute("data-sort");
-      if (monitorSort.key === key) monitorSort.dir *= -1;
-      else {
-        monitorSort.key = key;
-        monitorSort.dir = 1;
-      }
-      renderMonitor();
-    });
-    monitorTable.querySelector("tbody").addEventListener("click", function (e) {
-      var toggle = e.target.closest("[data-toggle-ms]");
-      if (toggle) {
-        var tid = toggle.getAttribute("data-toggle-ms");
-        monitorExpanded[tid] = !monitorExpanded[tid];
-        renderMonitor();
-        return;
-      }
-      var editBtn = e.target.closest("[data-edit-project]");
-      if (editBtn) {
-        var pid = editBtn.getAttribute("data-edit-project");
-        openProjectForm(projectOf(pid));
-        showSection("work");
-        location.hash = "sec-work";
-        setTimeout(function () {
-          var wrap = document.getElementById("project-form-wrap");
-          if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 50);
-      }
-    });
-  }
-
-  /* Log calendar (my work — left) */
-  var calCursor = (function () {
-    var d = parseYmd(today());
-    return { y: d.getFullYear(), m: d.getMonth() }; /* m: 0-11 */
-  })();
-  var calSelectedDay = "";
-
-  function logsByDateInMonth(y, m) {
-    var prefix = y + "-" + pad(m + 1);
-    var map = {};
-    myLogs().forEach(function (l) {
-      if (l.date.indexOf(prefix) !== 0) return;
-      if (!map[l.date]) map[l.date] = [];
-      map[l.date].push(l);
-    });
-    return map;
-  }
-
-  function renderLogCalendar() {
-    var box = document.getElementById("log-calendar");
-    if (!box) return;
-    var y = calCursor.y;
-    var m = calCursor.m;
-    var byDate = logsByDateInMonth(y, m);
-    var first = new Date(y, m, 1);
-    var daysInMonth = new Date(y, m + 1, 0).getDate();
-    var startWeekday = (first.getDay() + 6) % 7; /* Mon=0 */
-    var todayStr = today();
-    var monthLabel = y + "年" + (m + 1) + "月";
-
-    var html = "<div class='cal-head'>" +
-      "<div class='cal-title'>" + monthLabel + " · " + escapeHtml(currentUser.name) + "</div>" +
-      "<div class='cal-nav'>" +
-      "<button type='button' class='btn btn-ghost' data-cal-nav='-1'>上月</button>" +
-      "<button type='button' class='btn btn-ghost' data-cal-nav='0'>本月</button>" +
-      "<button type='button' class='btn btn-ghost' data-cal-nav='1'>下月</button>" +
-      "</div></div>" +
-      "<div class='cal-weekdays'>" +
-      ["一", "二", "三", "四", "五", "六", "日"].map(function (w) {
-        return "<span>" + w + "</span>";
-      }).join("") +
-      "</div><div class='cal-grid'>";
-
-    var i;
-    for (i = 0; i < startWeekday; i++) {
-      html += "<div class='cal-cell empty'></div>";
-    }
-    for (var day = 1; day <= daysInMonth; day++) {
-      var dateStr = y + "-" + pad(m + 1) + "-" + pad(day);
-      var list = byDate[dateStr] || [];
-      var cls = "cal-cell";
-      if (dateStr === todayStr) cls += " is-today";
-      if (list.length) cls += " has-logs";
-      if (calSelectedDay === dateStr) cls += " is-selected";
-      var dailyN = list.filter(function (l) { return l.type !== "special"; }).length;
-      var specialN = list.length - dailyN;
-      var dots = "";
-      var di;
-      for (di = 0; di < Math.min(dailyN, 3); di++) dots += "<span class='cal-dot daily'></span>";
-      for (di = 0; di < Math.min(specialN, 3); di++) dots += "<span class='cal-dot special'></span>";
-      html += "<div class='" + cls + "' data-cal-day='" + dateStr + "' title='" + dateStr +
-        (list.length ? " · " + list.length + " 条日志" : "") + "'>" +
-        "<span class='cal-daynum'>" + day + "</span>" +
-        (list.length ? "<span class='cal-count'>" + list.length + "条</span><div class='cal-dots'>" + dots + "</div>" : "") +
-        "</div>";
-    }
-    html += "</div>" +
-      "<div class='cal-legend'><span><i class='lg-daily'></i>日常日志</span>" +
-      "<span><i class='lg-special'></i>专项日志</span></div>";
-
-    if (calSelectedDay && byDate[calSelectedDay]) {
-      var selected = byDate[calSelectedDay];
-      html += "<div class='cal-detail'><strong>" + calSelectedDay + " · " + selected.length + " 条日志</strong><ul>" +
-        selected.map(function (l) {
-          var tag = l.type === "special" ? "专项" : "日常";
-          var proj = l.projectId ? projectOf(l.projectId) : null;
-          return "<li>[" + l.time + "] " + tag +
-            (proj ? " · " + escapeHtml(proj.name) : "") +
-            " — " + escapeHtml(l.content) + "</li>";
-        }).join("") +
-        "</ul></div>";
-    } else if (calSelectedDay) {
-      html += "<div class='cal-detail muted'>" + calSelectedDay + " 暂无日志</div>";
-    }
-
-    box.innerHTML = html;
-  }
-
-  var logCalBox = document.getElementById("log-calendar");
-  if (logCalBox) {
-    logCalBox.addEventListener("click", function (e) {
-      var nav = e.target.closest("[data-cal-nav]");
-      if (nav) {
-        var dir = nav.getAttribute("data-cal-nav");
-        if (dir === "0") {
-          var now = parseYmd(today());
-          calCursor.y = now.getFullYear();
-          calCursor.m = now.getMonth();
-        } else {
-          calCursor.m += dir === "1" ? 1 : -1;
-          if (calCursor.m > 11) { calCursor.m = 0; calCursor.y += 1; }
-          if (calCursor.m < 0) { calCursor.m = 11; calCursor.y -= 1; }
-        }
-        calSelectedDay = "";
-        renderLogCalendar();
-        return;
-      }
-      var cell = e.target.closest("[data-cal-day]");
-      if (cell) {
-        var d = cell.getAttribute("data-cal-day");
-        calSelectedDay = calSelectedDay === d ? "" : d;
-        renderLogCalendar();
-      }
-    });
-  }
-
-  /* Projects */
-  function renderQuad() {
-    var buckets = { pending: [], q1: [], q2: [], q3: [], q4: [] };
-    myProjects().filter(function (p) { return !isDone(p); }).forEach(function (p) {
-      buckets[quadrantOf(p)].push(p);
-    });
-    function shortName(name) {
-      var parts = name.split("·");
-      return parts.length > 1 ? parts.slice(1).join("·") : name;
-    }
-    function cell(key, title, cls) {
-      var all = buckets[key];
-      var show = all.slice(0, 6);
-      var items = show.map(function (p) {
-        return "<li title='" + escapeHtml(p.name) + "'>" + escapeHtml(shortName(p.name)) + "</li>";
-      }).join("") || "<li class='muted'>暂无项目</li>";
-      var more = all.length > show.length
-        ? "<div class='quad-more'>另有 " + (all.length - show.length) + " 项…</div>"
-        : "";
-      return "<div class='quad-cell " + cls + "'><h4>" + title +
-        "<span>" + all.length + "</span></h4><ul>" + items + "</ul>" + more + "</div>";
-    }
-    var pendingHtml = "";
-    if (buckets.pending.length) {
-      pendingHtml = "<div class='pending-inline'><strong>待归类 " + buckets.pending.length +
-        "</strong>：缺重要度或牵头人紧急度（列表中可继续设定）</div>";
-    }
-    document.getElementById("quad-wrap").innerHTML =
-      pendingHtml +
-      "<div class='quad-compact'>" +
-      cell("q1", "紧急且重要", "q1") + cell("q2", "紧急不重要", "q2") +
-      cell("q3", "不紧急重要", "q3") + cell("q4", "不紧急不重要", "q4") +
-      "</div>";
-  }
-
-  function renderProjectList() {
-    var box = document.getElementById("project-list");
-    var list = myProjects();
-    if (!list.length) {
-      box.innerHTML = "<p class='muted'>暂无系统项目。</p>";
-      return;
-    }
-    box.innerHTML = list.map(function (p, idx) {
-      var q = quadrantOf(p);
-      var ms = milestones.filter(function (m) { return m.projectId === p.id; })
-        .sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
-      var showUrgencyCtrl = p.memberIds.indexOf(currentUser.id) >= 0 && p.leadId === currentUser.id;
-      var showImportanceCtrl = isLeader;
-      var memberOpts = p.memberIds.map(function (id) {
-        return escapeHtml(userName(id)) + (id === p.leadId ? "（牵头）" : "");
-      }).join("、");
-      var openAttr = idx === 0 ? " open" : "";
-
-      var urg = urgencyOf(p);
-      var impClass = !p.importance ? "prio-unset" : (p.importance === "important" ? "prio-imp" : "prio-imp not");
-      var urgClass = !urg ? "prio-unset" : (urg === "urgent" ? "prio-urg" : "prio-urg not");
-      var done = isDone(p);
-      var html = "<details class='project-acc" + (done ? " is-done" : "") + "' id='proj-" + p.id + "'" + openAttr + ">" +
-        "<summary>" +
-        "<span>" + escapeHtml(p.name) +
-        " <span class='pill " + q + "'>" + PMLOG.quadrantLabel[q] + "</span>" +
-        (done ? " <span class='pill done'>已完成" + (p.completedAt ? " · " + p.completedAt : "") + "</span>" : "") +
-        (isOverdue(p) ? " <span class='pill danger'>逾期</span>" : "") +
-        "</span></summary>" +
-        "<div class='acc-body'>" +
-        "<p class='muted'>计划 " + p.start + " — " + p.end +
-        " · 分配于 " + p.assignedAt +
-        " · 对接人 " + escapeHtml(p.contact || "—") +
-        "</p>" +
-        (done ? "<div class='done-meta'>项目状态：已完成　完成日期：" + escapeHtml(p.completedAt || "—") + "</div>" : "") +
-        "<p>成员：" + memberOpts + "</p>" +
-        "<p>重要度：<strong class='" + impClass + "'>" + impLabel(p.importance) + "</strong>　" +
-        "紧急度（牵头人）：<strong class='" + urgClass + "'>" + urgLabel(urg) + "</strong></p>";
-
-      if (!done && showImportanceCtrl) {
-        html += "<div class='form-row'><label>调整重要度</label>" +
-          "<select data-set-importance='" + p.id + "' style='max-width:200px'>" +
-          "<option value=''" + (!p.importance ? " selected" : "") + ">未设定</option>" +
-          "<option value='important'" + (p.importance === "important" ? " selected" : "") + ">重要</option>" +
-          "<option value='not_important'" + (p.importance === "not_important" ? " selected" : "") + ">不重要</option>" +
-          "</select></div>";
-      }
-      if (!done && showUrgencyCtrl) {
-        html += "<div class='form-row'><label>设定紧急度（牵头人）</label>" +
-          "<select data-set-urgency='" + p.id + "' style='max-width:200px'>" +
-          "<option value=''" + (!urgencyOf(p) ? " selected" : "") + ">未设定</option>" +
-          "<option value='urgent'" + (urgencyOf(p) === "urgent" ? " selected" : "") + ">紧急</option>" +
-          "<option value='not_urgent'" + (urgencyOf(p) === "not_urgent" ? " selected" : "") + ">不紧急</option>" +
-          "</select></div>";
-      }
-
-      html += "<h4>里程碑节点</h4><ul class='ms-list'>" +
-        (ms.map(function (m) {
-          var tag = m.fromLog ? "专项日志" : "节点";
-          return "<li>" + m.date + " · " + escapeHtml(m.text) +
-            " <span class='muted'>（" + escapeHtml(userName(m.authorId)) + " · " + tag + "）</span></li>";
-        }).join("") || "<li class='muted'>暂无里程碑节点</li>") + "</ul>";
-
-      if (!done && p.memberIds.indexOf(currentUser.id) >= 0) {
-        html += "<div class='form-row'><label>新增里程碑节点</label>" +
-          "<input data-ms-input='" + p.id + "' placeholder='阶段性完成情况…' />" +
-          "<div class='form-actions' style='margin-top:6px'>" +
-          "<button type='button' class='btn btn-ghost' data-ms-add='" + p.id + "'>添加里程碑节点</button>" +
-          "</div></div>";
-      }
-
-      if (!isLeader && !done && p.memberIds.indexOf(currentUser.id) >= 0) {
-        html += "<div class='form-actions'>" +
-          "<button type='button' class='btn btn-done' data-complete-project='" + p.id + "'>项目完成</button>" +
-          "</div>";
-      }
-
-      if (isLeader) {
-        html += "<div class='form-actions'>" +
-          "<button type='button' class='btn btn-ghost' data-edit-project='" + p.id + "'>编辑</button>" +
-          "<button type='button' class='btn btn-ghost' data-del-project='" + p.id + "'>删除</button>" +
-          "</div>";
-      }
-      html += "</div></details>";
-      return html;
-    }).join("");
-  }
-
-  function renderProjects() {
-    renderLogCalendar();
-    renderQuad();
-    renderProjectList();
-  }
-
-  function fillMemberChecks(selected) {
-    selected = selected || [];
-    var box = document.getElementById("pf-members");
-    var employees = PMLOG.USERS.filter(function (u) { return u.role === "employee"; });
-    var html = "";
-    PMLOG.LINE_ORDER.forEach(function (line) {
-      if (line === "中心主管") return;
-      var list = employees.filter(function (u) { return u.line === line; });
-      if (!list.length) return;
-      html += "<div class='member-group'>" +
-        "<div class='member-group-title'>" + escapeHtml(line) + "</div>" +
-        "<div class='member-group-body'>";
-      list.forEach(function (u) {
-        var checked = selected.indexOf(u.id) >= 0 ? " checked" : "";
-        html += "<label class='member-chip'><input type='checkbox' value='" + u.id + "'" + checked + ">" +
-          "<span>" + escapeHtml(u.name) + "</span></label>";
-      });
-      html += "</div></div>";
-    });
-    box.innerHTML = html;
-    refreshLeadOptions();
-  }
-  function selectedMembers() {
-    return Array.prototype.map.call(
-      document.querySelectorAll("#pf-members input:checked"),
-      function (el) { return el.value; }
-    );
-  }
-  function refreshLeadOptions() {
-    var members = selectedMembers();
-    var lead = document.getElementById("pf-lead");
-    var cur = lead.value;
-    lead.innerHTML = members.map(function (id) {
-      return "<option value='" + id + "'>" + escapeHtml(userName(id)) + "</option>";
-    }).join("") || "<option value=''>请先选择成员</option>";
-    if (members.indexOf(cur) >= 0) lead.value = cur;
-  }
-  document.getElementById("pf-members").addEventListener("change", refreshLeadOptions);
-
-  function openProjectForm(p) {
-    document.getElementById("project-form-wrap").classList.remove("hidden");
-    document.getElementById("project-form-title").textContent = p ? "编辑系统项目" : "新增系统项目";
-    document.getElementById("pf-id").value = p ? p.id : "";
-    document.getElementById("pf-name").value = p ? p.name : "";
-    document.getElementById("pf-start").value = p ? p.start : today();
-    document.getElementById("pf-end").value = p ? p.end : "";
-    document.getElementById("pf-importance").value = p && p.importance ? p.importance : "";
-    document.getElementById("pf-contact").value = p ? (p.contact || "") : "";
-    document.getElementById("pf-assigned").value = p ? p.assignedAt : today();
-    fillMemberChecks(p ? p.memberIds : []);
-    if (p) document.getElementById("pf-lead").value = p.leadId;
-  }
-  document.getElementById("btn-new-project").addEventListener("click", function () {
-    openProjectForm(null);
-  });
-  document.getElementById("pf-cancel").addEventListener("click", function () {
-    document.getElementById("project-form-wrap").classList.add("hidden");
-  });
-  document.getElementById("project-form").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    var members = selectedMembers();
-    var lead = document.getElementById("pf-lead").value;
-    if (!members.length) { alert("请至少分配一名员工"); return; }
-    if (members.length > 1 && (!lead || members.indexOf(lead) < 0)) {
-      alert("多名员工时必须指定牵头人"); return;
-    }
-    if (members.length === 1) lead = members[0];
-    var id = document.getElementById("pf-id").value;
-    var existing = id ? projectOf(id) : null;
-    var payload = {
-      name: document.getElementById("pf-name").value.trim(),
-      start: document.getElementById("pf-start").value,
-      end: document.getElementById("pf-end").value,
-      importance: document.getElementById("pf-importance").value || null,
-      contact: document.getElementById("pf-contact").value.trim(),
-      assignedAt: document.getElementById("pf-assigned").value || today(),
-      memberIds: members,
-      leadId: lead,
-      urgencyByUser: existing && existing.urgencyByUser ? existing.urgencyByUser : {},
-      status: existing && existing.status ? existing.status : "active",
-      progress: existing ? existing.progress || 0 : 0,
-      completedAt: existing ? existing.completedAt : null
-    };
-    try {
-      await PMLOG.Store.upsertProject(payload, id || null);
-      document.getElementById("project-form-wrap").classList.add("hidden");
-      await refreshAll();
-    } catch (err) {
-      alert("保存失败：" + (err.message || String(err)));
-    }
-  });
-
-  document.getElementById("project-list").addEventListener("click", async function (e) {
-    var t = e.target.closest("[data-edit-project], [data-del-project], [data-ms-add], [data-complete-project]");
-    if (!t) return;
-    if (t.getAttribute("data-edit-project")) {
-      openProjectForm(projectOf(t.getAttribute("data-edit-project")));
-      showSection("work");
-    }
-    if (t.getAttribute("data-del-project")) {
-      var id = t.getAttribute("data-del-project");
-      if (!confirm("确认删除该系统项目？")) return;
-      try {
-        await PMLOG.Store.deleteProject(id);
-        await refreshAll();
-      } catch (err) {
-        alert("删除失败：" + (err.message || String(err)));
-      }
-    }
-    if (t.getAttribute("data-ms-add")) {
-      var pid = t.getAttribute("data-ms-add");
-      var input = document.querySelector("[data-ms-input='" + pid + "']");
-      var text = input && input.value.trim();
-      if (!text) return;
-      try {
-        await PMLOG.Store.addMilestone({
-          projectId: pid,
-          date: today(),
-          text: text,
-          authorId: currentUser.id,
-          fromLog: false
-        });
-        await refreshAll();
-      } catch (err) {
-        alert("添加失败：" + (err.message || String(err)));
-      }
-    }
-    if (t.getAttribute("data-complete-project")) {
-      var cid = t.getAttribute("data-complete-project");
-      var cp = projectOf(cid);
-      if (!cp || isDone(cp)) return;
-      if (!confirm("确认将「" + cp.name + "」标记为已完成？")) return;
-      try {
-        await PMLOG.Store.completeProject(cid, today());
-        await refreshAll();
-      } catch (err) {
-        alert("操作失败：" + (err.message || String(err)));
-      }
-    }
-  });
-  document.getElementById("project-list").addEventListener("change", async function (e) {
-    var t = e.target;
-    try {
-      if (t.getAttribute("data-set-importance")) {
-        await PMLOG.Store.setImportance(t.getAttribute("data-set-importance"), t.value || null);
-        await refreshAll();
-      }
-      if (t.getAttribute("data-set-urgency")) {
-        await PMLOG.Store.setUrgency(
-          t.getAttribute("data-set-urgency"),
-          currentUser.id,
-          t.value || null
-        );
-        await refreshAll();
-      }
-    } catch (err) {
-      alert("更新失败：" + (err.message || String(err)));
-    }
-  });
-
-  /* Logs */
-  function fillLogProjects() {
-    var sel = document.getElementById("lf-project");
-    var opts = myProjects().filter(function (p) { return !isDone(p); });
-    sel.innerHTML = opts.map(function (p) {
-      return "<option value='" + p.id + "'>" + escapeHtml(p.name) + "</option>";
-    }).join("") || "<option value=''>无可用项目</option>";
-  }
-  document.getElementById("lf-type").addEventListener("change", function () {
-    document.getElementById("lf-project-row").classList.toggle("hidden", this.value !== "special");
-  });
-  document.getElementById("log-form").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    var type = document.getElementById("lf-type").value;
-    var projectId = type === "special" ? document.getElementById("lf-project").value : null;
-    if (type === "special" && !projectId) { alert("专项日志须绑定系统项目"); return; }
-    var content = document.getElementById("lf-content").value.trim();
-    if (!content) return;
-    var now = new Date();
-    var time = pad(now.getHours()) + ":" + pad(now.getMinutes());
-    try {
-      await PMLOG.Store.addLog({
-        type: type,
-        projectId: projectId,
-        authorId: currentUser.id,
-        date: today(),
-        time: time,
-        content: content
-      });
-      if (type === "special" && projectId) {
-        await PMLOG.Store.addMilestone({
-          projectId: projectId,
-          date: today(),
-          text: content,
-          authorId: currentUser.id,
-          fromLog: true
-        });
-      }
-      document.getElementById("lf-content").value = "";
-      await refreshAll();
-      showSection("work");
-    } catch (err) {
-      alert("保存日志失败：" + (err.message || String(err)));
-    }
-  });
-
-  function renderLogs() {
-    fillLogProjects();
-    var rows = myLogs();
-    document.getElementById("log-body").innerHTML = rows.map(function (l) {
-      var proj = l.projectId ? projectOf(l.projectId) : null;
-      var related = l.type === "special"
-        ? (proj ? escapeHtml(proj.name) : "—")
-        : "日常日志";
-      return "<tr>" +
-        "<td>" + l.date + " " + l.time + "</td>" +
-        "<td>" + (l.type === "special" ? "专项" : "日常") + "</td>" +
-        "<td>" + related + "</td>" +
-        "<td>" + escapeHtml(l.content) + "</td>" +
-        "</tr>";
-    }).join("") || "<tr><td colspan='4' class='muted'>暂无日志</td></tr>";
-  }
-
-  /* Reports + export */
-  function reportKindMeta(kind) {
-    if (kind === "week") return { title: "周报", range: periodRange("week") };
-    if (kind === "month") return { title: "月报", range: periodRange("month") };
-    if (kind === "quarter") return { title: "季报", range: periodRange("quarter") };
-    if (kind === "year") return { title: "年报", range: periodRange("cyear") };
-    return { title: "周报", range: periodRange("week") };
-  }
-  function openReport(kind) {
-    var body;
-    var title;
-    if (kind === "ai") {
-      var weekRange = periodRange("week");
-      var mineAi = myLogs().filter(function (l) { return inDateRange(l.date, weekRange); });
-      title = "AI 版周报（草稿）";
-      body = currentUser.name + " · 本周工作总结（AI 草稿）\n周期：" + weekRange.start + " — " + weekRange.end + "\n\n" +
-        "本周共记录 " + mineAi.length + " 条日志。" +
-        (mineAi.length ? "主要围绕：" + mineAi.slice(0, 3).map(function (l) { return l.content; }).join("；") : "暂无足够素材。") +
-        "\n\n遗留与风险请结合系统项目进度自行补充。";
-    } else {
-      var meta = reportKindMeta(kind === "summary" ? "week" : kind);
-      var range = meta.range;
-      var mine = myLogs().filter(function (l) { return inDateRange(l.date, range); });
-      title = meta.title + "草稿 · " + currentUser.name;
-      body = "【" + meta.title + " · " + currentUser.name + "】\n周期：" + range.start + " — " + range.end + "\n\n";
-      var byProj = {};
-      mine.forEach(function (l) {
-        var key = l.type === "special" && l.projectId ? l.projectId : "_daily";
-        if (!byProj[key]) byProj[key] = [];
-        byProj[key].push(l);
-      });
-      Object.keys(byProj).forEach(function (key) {
-        if (key === "_daily") body += "一、日常工作\n";
-        else {
-          var p = projectOf(key);
-          body += "· " + (p ? p.name : key) + "\n";
-        }
-        byProj[key].forEach(function (l) {
-          body += "  - [" + l.date + " " + l.time + "] " + l.content + "\n";
-        });
-        body += "\n";
-      });
-      if (!mine.length) body += "（该周期暂无日志）\n";
-    }
-    document.getElementById("report-title").textContent = title;
-    document.getElementById("report-body").textContent = body;
-    document.getElementById("report-modal").classList.add("open");
-  }
-  document.querySelectorAll("[data-report]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      openReport(btn.getAttribute("data-report"));
-    });
-  });
-  function exportProjectsExcel() {
-    var list = myProjects();
-    if (!list.length) {
-      alert("暂无可导出的系统项目");
-      return;
-    }
-    var headers = ["项目名称", "状态", "牵头人", "成员", "重要度", "紧急度", "四象限", "计划开始", "计划完成", "任务分配时间", "对接人", "完成日期"];
-    function cell(v) {
-      return "<td>" + String(v == null ? "" : v)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</td>";
-    }
-    var rows = list.map(function (p) {
-      return "<tr>" +
-        cell(p.name) +
-        cell(isDone(p) ? "已完成" : "进行中") +
-        cell(userName(p.leadId)) +
-        cell(p.memberIds.map(userName).join("、")) +
-        cell(impLabel(p.importance)) +
-        cell(urgLabel(urgencyOf(p))) +
-        cell(PMLOG.quadrantLabel[quadrantOf(p)]) +
-        cell(p.start || "") +
-        cell(p.end || "") +
-        cell(p.assignedAt || "") +
-        cell(p.contact || "") +
-        cell(p.completedAt || "") +
-        "</tr>";
-    }).join("");
-    var html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' " +
-      "xmlns:x='urn:schemas-microsoft-com:office:excel' xmlns='http://www.w3.org/TR/REC-html40'>" +
-      "<head><meta charset='UTF-8'><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>" +
-      "<x:ExcelWorksheet><x:Name>系统项目</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>" +
-      "</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>" +
-      "<body><table border='1'><thead><tr>" +
-      headers.map(function (h) { return "<th>" + h + "</th>"; }).join("") +
-      "</tr></thead><tbody>" + rows + "</tbody></table></body></html>";
-    var blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url;
-    a.download = "系统项目_" + currentUser.name + "_" + today() + ".xls";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  }
-  var exportBtn = document.getElementById("btn-export-projects");
-  if (exportBtn) exportBtn.addEventListener("click", exportProjectsExcel);
-  document.getElementById("report-close").addEventListener("click", function () {
-    document.getElementById("report-modal").classList.remove("open");
-  });
-  document.getElementById("report-copy").addEventListener("click", function () {
-    var text = document.getElementById("report-body").textContent;
-    if (navigator.clipboard) navigator.clipboard.writeText(text);
-    else {
-      var ta = document.createElement("textarea");
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      document.execCommand("copy"); document.body.removeChild(ta);
-    }
-    alert("已复制到剪贴板");
-  });
-  document.getElementById("report-modal").addEventListener("click", function (e) {
-    if (e.target.id === "report-modal") this.classList.remove("open");
-  });
-  document.getElementById("btn-logout").addEventListener("click", async function () {
-    if (PMLOG.Auth) await PMLOG.Auth.clearSession();
-    location.replace((window.PMLOG_BASE || "") + "index.html");
-  });
-
-  async function refreshAll() {
-    await loadStore();
-    renderMonitor();
-    renderProjects();
-    renderLogs();
-  }
   await refreshAll();
 })();
