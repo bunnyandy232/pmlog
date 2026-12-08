@@ -5,7 +5,7 @@ window.PMLOG = window.PMLOG || {};
   var DATA_KEY = "pmlog_local_projects_v7";
   var SYSTEMS_KEY = "pmlog_systems_v1";
   /** 一次性清掉历史手工系统档案（各浏览器 localStorage） */
-  var SYSTEMS_WIPE_FLAG = "pmlog_systems_wiped_20261208i";
+  var SYSTEMS_WIPE_FLAG = "pmlog_systems_wiped_20261208k";
 
   function wipeLegacySystemsOnce() {
     try {
