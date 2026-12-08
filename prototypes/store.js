@@ -1,183 +1,222 @@
-/* PMLog data access layer over Supabase */
+/* PMLog data access — work_items v2 */
 window.PMLOG = window.PMLOG || {};
 
 (function (PMLOG) {
-  function mapProject(row, members) {
-    var memberIds = [];
-    var urgencyByUser = {};
-    (members || []).forEach(function (m) {
-      memberIds.push(m.user_id);
-      if (m.urgency) urgencyByUser[m.user_id] = m.urgency;
+  var CATEGORIES = [
+    "财富管理",
+    "自营/资管",
+    "投行/研究所",
+    "合规/风控",
+    "中后台",
+    "IT基础设施"
+  ];
+  PMLOG.CATEGORIES = CATEGORIES;
+
+  function mapItem(row, assignees) {
+    var leads = [];
+    var collabs = [];
+    (assignees || []).forEach(function (a) {
+      if (a.assignee_role === "lead") leads.push(a.user_id);
+      else if (a.assignee_role === "collab") collabs.push(a.user_id);
     });
+    var seqLabel = row.item_type === "task"
+      ? String(row.seq_major) + "." + String(row.seq_minor)
+      : String(row.seq_major);
     return {
       id: row.id,
-      name: row.name,
+      itemType: row.item_type,
+      parentId: row.parent_id || null,
+      seqMajor: row.seq_major,
+      seqMinor: row.seq_minor || 0,
+      seqLabel: seqLabel,
+      category: row.category || "",
+      name: row.name || "",
+      matter: row.matter || "",
+      progressDesc: row.progress_desc || "",
+      deliverable: row.deliverable || "",
+      targetDesc: row.target_desc || "",
+      assignedAt: row.assigned_at || "",
       start: row.start_date || "",
       end: row.end_date || "",
-      importance: row.importance || null,
-      contact: row.contact || "",
-      assignedAt: row.assigned_at || "",
-      memberIds: memberIds,
-      leadId: row.lead_id,
-      urgencyByUser: urgencyByUser,
-      progress: row.progress || 0,
       status: row.status || "active",
-      completedAt: row.completed_at || null
+      leadIds: leads,
+      collabIds: collabs,
+      createdBy: row.created_by || null
     };
   }
 
-  function mapMilestone(row) {
-    return {
-      id: row.id,
-      projectId: row.project_id,
-      date: row.milestone_date,
-      text: row.body,
-      authorId: row.author_id,
-      fromLog: !!row.from_log
-    };
-  }
-
-  function mapLog(row) {
-    return {
-      id: row.id,
-      type: row.log_type,
-      projectId: row.project_id,
-      authorId: row.author_id,
-      date: row.log_date,
-      time: row.log_time || "09:00",
-      content: row.content
-    };
+  function assigneeRows(itemId, leadIds, collabIds) {
+    var rows = [];
+    (leadIds || []).forEach(function (uid) {
+      rows.push({ item_id: itemId, user_id: uid, assignee_role: "lead" });
+    });
+    (collabIds || []).forEach(function (uid) {
+      if ((leadIds || []).indexOf(uid) >= 0) return;
+      rows.push({ item_id: itemId, user_id: uid, assignee_role: "collab" });
+    });
+    return rows;
   }
 
   PMLOG.Store = {
-    projects: [],
-    milestones: [],
-    logs: [],
+    items: [],
 
     reload: async function () {
       var sb = PMLOG.getSupabase();
-      var [pRes, mRes, lRes, memRes] = await Promise.all([
-        sb.from("projects").select("*").order("assigned_at", { ascending: false }),
-        sb.from("milestones").select("*").order("milestone_date", { ascending: false }),
-        sb.from("work_logs").select("*").order("log_date", { ascending: false }),
-        sb.from("project_members").select("*")
+      var [iRes, aRes] = await Promise.all([
+        sb.from("work_items").select("*").order("seq_major", { ascending: true }).order("seq_minor", { ascending: true }),
+        sb.from("work_item_assignees").select("*")
       ]);
-      if (pRes.error) throw pRes.error;
-      if (mRes.error) throw mRes.error;
-      if (lRes.error) throw lRes.error;
-      if (memRes.error) throw memRes.error;
-
-      var byProject = {};
-      (memRes.data || []).forEach(function (m) {
-        if (!byProject[m.project_id]) byProject[m.project_id] = [];
-        byProject[m.project_id].push(m);
+      if (iRes.error) throw iRes.error;
+      if (aRes.error) throw aRes.error;
+      var byItem = {};
+      (aRes.data || []).forEach(function (a) {
+        if (!byItem[a.item_id]) byItem[a.item_id] = [];
+        byItem[a.item_id].push(a);
       });
-
-      this.projects = (pRes.data || []).map(function (row) {
-        return mapProject(row, byProject[row.id] || []);
+      this.items = (iRes.data || []).map(function (row) {
+        return mapItem(row, byItem[row.id] || []);
       });
-      this.milestones = (mRes.data || []).map(mapMilestone);
-      this.logs = (lRes.data || []).map(mapLog);
       return this;
+    },
+
+    projects: function () {
+      return this.items.filter(function (i) { return i.itemType === "project"; });
+    },
+
+    tasks: function () {
+      return this.items.filter(function (i) { return i.itemType === "task"; });
+    },
+
+    itemById: function (id) {
+      return this.items.find(function (i) { return i.id === id; }) || null;
+    },
+
+    treeRows: function (list) {
+      var items = (list || this.items).slice();
+      var projects = items.filter(function (i) { return i.itemType === "project"; })
+        .sort(function (a, b) { return a.seqMajor - b.seqMajor; });
+      var tasks = items.filter(function (i) { return i.itemType === "task"; });
+      var rows = [];
+      projects.forEach(function (p) {
+        rows.push(p);
+        tasks.filter(function (t) { return t.parentId === p.id; })
+          .sort(function (a, b) { return a.seqMinor - b.seqMinor; })
+          .forEach(function (t) { rows.push(t); });
+      });
+      var orphan = tasks.filter(function (t) {
+        return !projects.some(function (p) { return p.id === t.parentId; });
+      });
+      orphan.forEach(function (t) { rows.push(t); });
+      return rows;
     },
 
     upsertProject: async function (payload, existingId) {
       var sb = PMLOG.getSupabase();
       var session = PMLOG.Auth.getSession();
       var row = {
+        item_type: "project",
+        parent_id: null,
+        seq_minor: 0,
+        category: payload.category,
         name: payload.name,
+        matter: payload.matter || "",
+        progress_desc: payload.progressDesc || "",
+        deliverable: payload.deliverable || "",
+        target_desc: payload.targetDesc || "",
+        assigned_at: payload.assignedAt || null,
         start_date: payload.start || null,
         end_date: payload.end || null,
-        importance: payload.importance || null,
-        contact: payload.contact || "",
-        assigned_at: payload.assignedAt || null,
-        lead_id: payload.leadId,
-        status: payload.status || "active",
-        progress: payload.progress || 0,
-        completed_at: payload.completedAt || null
+        status: payload.status || "active"
       };
-      var projectId = existingId;
+      var id = existingId;
       if (existingId) {
-        var upd = await sb.from("projects").update(row).eq("id", existingId).select("*").single();
+        var upd = await sb.from("work_items").update(row).eq("id", existingId).select("*").single();
         if (upd.error) throw upd.error;
-        projectId = upd.data.id;
-        await sb.from("project_members").delete().eq("project_id", projectId);
+        id = upd.data.id;
+        await sb.from("work_item_assignees").delete().eq("item_id", id);
       } else {
+        var seqRes = await sb.rpc("pmlog_next_project_seq");
+        if (seqRes.error) throw seqRes.error;
+        row.seq_major = seqRes.data;
         row.created_by = session && session.userId;
-        var ins = await sb.from("projects").insert(row).select("*").single();
+        var ins = await sb.from("work_items").insert(row).select("*").single();
         if (ins.error) throw ins.error;
-        projectId = ins.data.id;
+        id = ins.data.id;
       }
-      var members = (payload.memberIds || []).map(function (uid) {
-        return {
-          project_id: projectId,
-          user_id: uid,
-          urgency: (payload.urgencyByUser && payload.urgencyByUser[uid]) || null
-        };
-      });
+      var members = assigneeRows(id, payload.leadIds, payload.collabIds);
       if (members.length) {
-        var mIns = await sb.from("project_members").insert(members);
+        var mIns = await sb.from("work_item_assignees").insert(members);
         if (mIns.error) throw mIns.error;
       }
-      return projectId;
+      return id;
     },
 
-    deleteProject: async function (id) {
+    upsertTask: async function (payload, existingId) {
       var sb = PMLOG.getSupabase();
-      var res = await sb.from("projects").delete().eq("id", id);
-      if (res.error) throw res.error;
+      var session = PMLOG.Auth.getSession();
+      if (!payload.parentId) throw new Error("项目任务必须绑定上级系统项目");
+      var parent = this.itemById(payload.parentId);
+      var seqMajor = parent ? parent.seqMajor : null;
+      if (!seqMajor) {
+        var pRes = await sb.from("work_items").select("seq_major").eq("id", payload.parentId).single();
+        if (pRes.error) throw pRes.error;
+        seqMajor = pRes.data.seq_major;
+      }
+      var row = {
+        item_type: "task",
+        parent_id: payload.parentId,
+        seq_major: seqMajor,
+        category: payload.category,
+        name: payload.name,
+        matter: payload.matter || "",
+        progress_desc: payload.progressDesc || "",
+        deliverable: payload.deliverable || "",
+        target_desc: payload.targetDesc || "",
+        assigned_at: payload.assignedAt || null,
+        start_date: payload.start || null,
+        end_date: payload.end || null,
+        status: payload.status || "active"
+      };
+      var id = existingId;
+      if (existingId) {
+        var upd = await sb.from("work_items").update(row).eq("id", existingId).select("*").single();
+        if (upd.error) throw upd.error;
+        id = upd.data.id;
+        await sb.from("work_item_assignees").delete().eq("item_id", id);
+      } else {
+        var seqRes = await sb.rpc("pmlog_next_task_seq", { p_parent: payload.parentId });
+        if (seqRes.error) throw seqRes.error;
+        row.seq_minor = seqRes.data;
+        row.created_by = session && session.userId;
+        var ins = await sb.from("work_items").insert(row).select("*").single();
+        if (ins.error) throw ins.error;
+        id = ins.data.id;
+      }
+      var members = assigneeRows(id, payload.leadIds, payload.collabIds);
+      if (members.length) {
+        var mIns = await sb.from("work_item_assignees").insert(members);
+        if (mIns.error) throw mIns.error;
+      }
+      return id;
     },
 
-    setImportance: async function (projectId, importance) {
+    updateAssigneeFields: async function (id, payload) {
       var sb = PMLOG.getSupabase();
-      var res = await sb.from("projects").update({ importance: importance || null }).eq("id", projectId);
+      var res = await sb.from("work_items").update({
+        matter: payload.matter || "",
+        progress_desc: payload.progressDesc || "",
+        deliverable: payload.deliverable || "",
+        target_desc: payload.targetDesc || "",
+        end_date: payload.end || null
+      }).eq("id", id).select("*").single();
       if (res.error) throw res.error;
+      return mapItem(res.data, []);
     },
 
-    setUrgency: async function (projectId, userId, urgency) {
+    deleteItem: async function (id) {
       var sb = PMLOG.getSupabase();
-      var res = await sb.from("project_members")
-        .update({ urgency: urgency || null })
-        .eq("project_id", projectId)
-        .eq("user_id", userId);
+      var res = await sb.from("work_items").delete().eq("id", id);
       if (res.error) throw res.error;
-    },
-
-    completeProject: async function (projectId, completedAt) {
-      var sb = PMLOG.getSupabase();
-      var res = await sb.from("projects").update({
-        status: "done",
-        progress: 100,
-        completed_at: completedAt
-      }).eq("id", projectId);
-      if (res.error) throw res.error;
-    },
-
-    addMilestone: async function (payload) {
-      var sb = PMLOG.getSupabase();
-      var res = await sb.from("milestones").insert({
-        project_id: payload.projectId,
-        milestone_date: payload.date,
-        body: payload.text,
-        author_id: payload.authorId,
-        from_log: !!payload.fromLog
-      }).select("*").single();
-      if (res.error) throw res.error;
-      return mapMilestone(res.data);
-    },
-
-    addLog: async function (payload) {
-      var sb = PMLOG.getSupabase();
-      var res = await sb.from("work_logs").insert({
-        log_type: payload.type,
-        project_id: payload.projectId || null,
-        author_id: payload.authorId,
-        log_date: payload.date,
-        log_time: payload.time,
-        content: payload.content
-      }).select("*").single();
-      if (res.error) throw res.error;
-      return mapLog(res.data);
     }
   };
 })(window.PMLOG);

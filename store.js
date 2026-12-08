@@ -677,6 +677,13 @@ window.PMLOG = window.PMLOG || {};
       return this;
     },
 
+    /** 清空系统档案（本地自定义 + 内存；预设种子另由 data.js 控制） */
+    clearAllSystems: function () {
+      this.systems = [];
+      persistSystems([]);
+      return this;
+    },
+
     listSystems: function () {
       if (!this.systems || !this.systems.length) {
         this.systems = mergeSystems(PMLOG.SYSTEMS_SEED || [], loadSystemsRaw() || []);
