@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261206b" />
+  <link rel="stylesheet" href="app.css?v=20261208a" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -334,7 +334,7 @@
               <div class="info-item"><span class="k">项目名称</span><span class="v" id="v-name">—</span></div>
               <div class="info-item"><span class="k">项目类别</span><span class="v" id="v-category">—</span></div>
               <div class="info-item"><span class="k">项目牵头人</span><span class="v" id="v-leads">—</span></div>
-              <div class="info-item"><span class="k">项目协调人</span><span class="v" id="v-collabs">—</span></div>
+              <div class="info-item"><span class="k">项目协同人</span><span class="v" id="v-collabs">—</span></div>
               <div class="info-item"><span class="k">项目计划开始时间</span><span class="v" id="v-plan-start">—</span></div>
               <div class="info-item"><span class="k">项目计划完成时间</span><span class="v" id="v-plan-end">—</span></div>
               <div class="info-item"><span class="k">项目实际开始时间</span><span class="v" id="v-actual-start">—</span></div>
@@ -347,10 +347,10 @@
               </div>
             </div>
           </div>
-          <div class="submod is-collapsed" id="mod-sys-info">
+          <div class="submod" id="mod-sys-info">
             <div class="submod-head">
               <h3 class="submod-title">系统信息</h3>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-sys-more" aria-expanded="false">更多</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-sys-more" aria-expanded="true">收起</button>
             </div>
             <div class="sys-info-body">
               <div id="sys-view" class="info-grid info-grid-basic basic-readonly">
@@ -360,6 +360,8 @@
                 <div class="info-item"><span class="k">管理部门对接人</span><span class="v" id="v-dept-contact">—</span></div>
                 <div class="info-item span-all"><span class="k">系统功能描述</span><span class="v" id="v-sys-func">—</span></div>
                 <div class="info-item"><span class="k">系统上线日期</span><span class="v" id="v-sys-golive">—</span></div>
+                <div class="info-item"><span class="k">授权用户数</span><span class="v" id="v-auth-users">—</span></div>
+                <div class="info-item"><span class="k">年运维费用</span><span class="v" id="v-annual-ops">—</span></div>
                 <div class="info-item"><span class="k">系统重要性</span><span class="v" id="v-sys-importance">—</span></div>
                 <div class="info-item"><span class="k">建设方式</span><span class="v" id="v-build-mode">—</span></div>
                 <div class="info-item"><span class="k">项目经理</span><span class="v" id="v-pm">—</span></div>
@@ -367,9 +369,7 @@
                 <div class="info-item"><span class="k">系统状态</span><span class="v" id="v-sys-status">—</span></div>
                 <div class="info-item"><span class="k">系统性质</span><span class="v" id="v-sys-nature">—</span></div>
                 <div class="info-item"><span class="k">系统供应商</span><span class="v" id="v-vendor">—</span></div>
-                <div class="info-item"><span class="k">建设单位性质</span><span class="v" id="v-builder-nature">—</span></div>
-                <div class="info-item"><span class="k">实际运维单位名称</span><span class="v" id="v-ops-org">—</span></div>
-                <div class="info-item"><span class="k">运维单位性质</span><span class="v" id="v-ops-org-nature">—</span></div>
+                <div class="info-item"><span class="k">运维单位</span><span class="v" id="v-ops-org">—</span></div>
                 <div class="info-item"><span class="k">数据存储量大小（GB）</span><span class="v" id="v-data-size">—</span></div>
                 <div class="info-item"><span class="k">数据库品牌</span><span class="v" id="v-db-brand">—</span></div>
               </div>
@@ -377,15 +377,15 @@
           </div>
           <form id="basic-form" class="pf-grid dense pf-grid-basic hidden">
             <div class="form-row full submod-label">项目信息</div>
+            <div class="form-row"><label for="d-category">项目类别 *</label><select id="d-category" required></select></div>
             <div class="form-row"><label for="d-name">项目名称 *</label><input id="d-name" required /></div>
-            <div class="form-row"><label for="d-category">项目类别</label><select id="d-category"></select></div>
             <div class="form-row">
               <label>项目牵头人 *</label>
               <div class="ms-select" id="d-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
             </div>
             <div class="form-row">
-              <label>项目协调人</label>
-              <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协调人（可多选，可搜索）" data-select-all="1"></div>
+              <label>项目协同人</label>
+              <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协同人（可多选，可搜索）" data-select-all="1"></div>
             </div>
             <div class="form-row"><label for="d-plan-start">项目计划开始时间</label><input type="date" id="d-plan-start" /></div>
             <div class="form-row"><label for="d-plan-end">项目计划完成时间 *</label><input type="date" id="d-plan-end" required /></div>
@@ -403,10 +403,10 @@
             </div>
             <div class="form-row full submod-label sys-edit-block">系统信息</div>
             <div class="form-row">
-              <label>系统名称</label>
-              <div class="ms-select" id="d-system-name" data-placeholder="请选择系统（可搜索）"></div>
+              <label>系统名称 *</label>
+              <div class="ms-select" id="d-system-name" data-placeholder="请选择或新建系统（可搜索）"></div>
             </div>
-            <div class="form-row"><label for="d-system-short">系统简称</label><input id="d-system-short" readonly class="readonly-field" /></div>
+            <div class="form-row"><label for="d-system-short">系统简称 *</label><input id="d-system-short" placeholder="选择已有系统自动带出，新建可手填" /></div>
             <div class="form-row">
               <label>系统管理部门</label>
               <div class="ms-select" id="d-sys-dept" data-placeholder="请选择部门（可多选，可搜索）"></div>
@@ -416,6 +416,8 @@
               <textarea id="d-sys-func" rows="2" placeholder="可选"></textarea>
             </div>
             <div class="form-row"><label for="d-sys-golive">系统上线日期</label><input type="month" id="d-sys-golive" /></div>
+            <div class="form-row"><label for="d-auth-users">授权用户数</label><input id="d-auth-users" /></div>
+            <div class="form-row"><label for="d-annual-ops">年运维费用</label><input id="d-annual-ops" /></div>
             <div class="form-row"><label for="d-sys-importance">系统重要性</label><select id="d-sys-importance"></select></div>
             <div class="form-row"><label for="d-build-mode">建设方式</label><select id="d-build-mode"></select></div>
             <div class="form-row"><label for="d-pm">项目经理</label><input id="d-pm" /></div>
@@ -426,9 +428,7 @@
               <label>系统供应商</label>
               <div class="ms-select" id="d-vendor" data-placeholder="请选择供应商（可搜索）"></div>
             </div>
-            <div class="form-row"><label for="d-builder-nature">建设单位性质</label><select id="d-builder-nature"></select></div>
-            <div class="form-row"><label for="d-ops-org">实际运维单位名称</label><input id="d-ops-org" /></div>
-            <div class="form-row"><label for="d-ops-org-nature">运维单位性质</label><select id="d-ops-org-nature"></select></div>
+            <div class="form-row"><label for="d-ops-org">运维单位</label><input id="d-ops-org" /></div>
             <div class="form-row"><label for="d-data-size">数据存储量大小（GB）</label><input id="d-data-size" inputmode="decimal" /></div>
             <div class="form-row"><label for="d-db-brand">数据库品牌</label><input id="d-db-brand" /></div>
           </form>
@@ -447,7 +447,7 @@
             <div class="task-form-grid">
               <div class="form-row st-matter"><label for="st-matter">任务事项/功能 *</label><input id="st-matter" placeholder="请填写事项/功能" /></div>
               <div class="form-row"><label for="st-nature">任务性质</label><input id="st-nature" class="readonly-field" readonly /></div>
-              <div class="form-row"><label for="st-creator">创建人</label><input id="st-creator" class="readonly-field" readonly /></div>
+              <div class="form-row"><label for="st-kind">任务类型</label><input id="st-kind" class="readonly-field" readonly /></div>
               <div class="form-row">
                 <label>任务牵头人 *</label>
                 <div class="ms-select" id="st-leads" data-picker="leads" data-placeholder="请选择牵头（可多选，可搜索）"></div>
@@ -457,13 +457,13 @@
                 <div class="ms-select" id="st-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
               </div>
               <div class="form-row st-deliverable"><label for="st-deliverable">任务交付物</label><input id="st-deliverable" placeholder="可选" /></div>
-              <div class="form-row"><label for="st-plan-start">任务计划开始时间 *</label><input type="date" id="st-plan-start" /></div>
+              <div class="form-row"><label for="st-plan-start">任务计划开始时间</label><input type="date" id="st-plan-start" /></div>
               <div class="form-row st-plan-end"><label for="st-plan-end">任务计划完成时间 *</label><input type="date" id="st-plan-end" /></div>
-              <div class="form-row st-actual-fields"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
-              <div class="form-row st-actual-end st-actual-fields"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
+              <div class="form-row"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
+              <div class="form-row st-actual-end"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
-            <div class="form-row full"><label for="st-desc" id="st-desc-label">计划描述 *</label>
-              <textarea id="st-desc" rows="8" class="subtask-desc" placeholder="请填写工作计划（必填）"></textarea>
+            <div class="form-row full"><label for="st-desc" id="st-desc-label">任务完成/计划描述</label>
+              <textarea id="st-desc" rows="6" class="subtask-desc" placeholder="可选"></textarea>
             </div>
           </form>
         </section>
@@ -520,8 +520,8 @@
               <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可搜索）"></div>
             </div>
             <div class="form-row">
-              <label>项目协调人</label>
-              <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协调人（可搜索）" data-select-all="1"></div>
+              <label>项目协同人</label>
+              <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协同人（可搜索）" data-select-all="1"></div>
             </div>
             <div class="form-row">
               <label>系统管理部门</label>
@@ -557,14 +557,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261206b" defer></script>
-  <script src="supabase-client.js?v=20261206b" defer></script>
-  <script src="data.js?v=20261206b" defer></script>
-  <script src="admin-users.js?v=20261206b" defer></script>
-  <script src="admin-api.js?v=20261206b" defer></script>
-  <script src="auth.js?v=20261206b" defer></script>
-  <script src="store.js?v=20261206b" defer></script>
-  <script src="audit.js?v=20261206b" defer></script>
-  <script src="app.js?v=20261206b" defer></script>
+  <script src="config.js?v=20261208a" defer></script>
+  <script src="supabase-client.js?v=20261208a" defer></script>
+  <script src="data.js?v=20261208a" defer></script>
+  <script src="admin-users.js?v=20261208a" defer></script>
+  <script src="admin-api.js?v=20261208a" defer></script>
+  <script src="auth.js?v=20261208a" defer></script>
+  <script src="store.js?v=20261208a" defer></script>
+  <script src="audit.js?v=20261208a" defer></script>
+  <script src="app.js?v=20261208a" defer></script>
 </body>
 </html>

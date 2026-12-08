@@ -43,6 +43,7 @@ window.PMLOG = window.PMLOG || {};
     if (p.builderNature == null) p.builderNature = "";
     if (p.opsOrgName == null) p.opsOrgName = "";
     if (p.opsOrgNature == null) p.opsOrgNature = "";
+    if (p.authorizedUsers == null) p.authorizedUsers = "";
     if (p.dataSizeGb == null) p.dataSizeGb = "";
     if (p.dbBrand == null) p.dbBrand = "";
     if (p.updatedAt == null || isNaN(Number(p.updatedAt))) p.updatedAt = 0;
@@ -82,11 +83,44 @@ window.PMLOG = window.PMLOG || {};
     localStorage.setItem(SYSTEMS_KEY, JSON.stringify(list || []));
   }
 
+  function normalizeSystemRow(s) {
+    if (!s || !s.name) return null;
+    return {
+      name: String(s.name),
+      short: String(s.short || ""),
+      sysDept: String(s.sysDept || ""),
+      deptContact: String(s.deptContact || ""),
+      sysFuncDesc: String(s.sysFuncDesc || ""),
+      sysGoLive: String(s.sysGoLive || ""),
+      authorizedUsers: String(s.authorizedUsers || ""),
+      annualOpsCost: String(s.annualOpsCost || ""),
+      sysImportance: String(s.sysImportance || ""),
+      buildMode: String(s.buildMode || ""),
+      projectManager: String(s.projectManager || ""),
+      opsOwner: String(s.opsOwner || ""),
+      sysStatus: String(s.sysStatus || ""),
+      systemNature: String(s.systemNature || ""),
+      vendor: String(s.vendor || ""),
+      opsOrgName: String(s.opsOrgName || ""),
+      dataSizeGb: String(s.dataSizeGb || ""),
+      dbBrand: String(s.dbBrand || "")
+    };
+  }
   function mergeSystems(seed, custom) {
     var map = {};
     (seed || []).concat(custom || []).forEach(function (s) {
-      if (!s || !s.name) return;
-      map[s.name] = { name: String(s.name), short: String(s.short || "") };
+      var row = normalizeSystemRow(s);
+      if (!row) return;
+      var prev = map[row.name];
+      if (!prev) {
+        map[row.name] = row;
+        return;
+      }
+      Object.keys(row).forEach(function (k) {
+        if (k === "name") return;
+        if (!prev[k] && row[k]) prev[k] = row[k];
+        else if (row[k] && (k === "short" || row[k] !== prev[k])) prev[k] = row[k] || prev[k];
+      });
     });
     return Object.keys(map).map(function (k) { return map[k]; })
       .sort(function (a, b) { return a.name.localeCompare(b.name, "zh"); });
@@ -656,24 +690,33 @@ window.PMLOG = window.PMLOG || {};
       return (this.listSystems() || []).find(function (s) { return s.name === n; }) || null;
     },
 
-    /** 新建系统名称（同时维护简称）；重名则更新简称 */
-    upsertSystem: function (name, shortName) {
+    /** 新建/更新系统档案（简称及扩展属性） */
+    upsertSystem: function (name, shortName, extra) {
       var n = String(name || "").trim();
       var s = String(shortName || "").trim();
       if (!n) throw new Error("请填写系统名称");
       if (!s) throw new Error("请填写系统简称");
+      extra = extra || {};
       var list = this.listSystems().slice();
       var hit = list.find(function (x) { return x.name === n; });
-      if (hit) hit.short = s;
-      else list.push({ name: n, short: s });
+      var next = normalizeSystemRow(Object.assign({}, hit || {}, extra, { name: n, short: s }));
+      if (hit) {
+        Object.keys(next).forEach(function (k) { hit[k] = next[k]; });
+      } else {
+        list.push(next);
+      }
       list.sort(function (a, b) { return a.name.localeCompare(b.name, "zh"); });
       this.systems = list;
       persistSystems(list.filter(function (item) {
         return !(PMLOG.SYSTEMS_SEED || []).some(function (seed) {
-          return seed.name === item.name && seed.short === item.short;
+          return seed.name === item.name && String(seed.short || "") === String(item.short || "") &&
+            !item.sysDept && !item.deptContact && !item.sysFuncDesc && !item.sysGoLive &&
+            !item.authorizedUsers && !item.annualOpsCost && !item.sysImportance && !item.buildMode &&
+            !item.projectManager && !item.opsOwner && !item.sysStatus && !item.systemNature &&
+            !item.vendor && !item.opsOrgName && !item.dataSizeGb && !item.dbBrand;
         });
       }));
-      return { name: n, short: s };
+      return next;
     },
 
     /** 供页面在刷新/跳转前主动刷盘 */
@@ -796,6 +839,7 @@ window.PMLOG = window.PMLOG || {};
         builderNature: payload.builderNature || "",
         opsOrgName: payload.opsOrgName || "",
         opsOrgNature: payload.opsOrgNature || "",
+        authorizedUsers: payload.authorizedUsers != null ? String(payload.authorizedUsers) : "",
         dataSizeGb: payload.dataSizeGb != null ? String(payload.dataSizeGb) : "",
         dbBrand: payload.dbBrand || "",
         createdBy: createdBy,
@@ -838,7 +882,7 @@ window.PMLOG = window.PMLOG || {};
         } else {
           mergedIntoExisting += 1;
           // 用导入行补齐空字段（不覆盖已有非空值）
-          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk", "deptContact", "sysFuncDesc", "sysGoLive", "sysImportance", "buildMode", "projectManager", "sysStatus", "systemNature", "builderNature", "opsOrgName", "opsOrgNature", "dataSizeGb", "dbBrand"].forEach(function (field) {
+          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk", "deptContact", "sysFuncDesc", "sysGoLive", "sysImportance", "buildMode", "projectManager", "sysStatus", "systemNature", "builderNature", "opsOrgName", "opsOrgNature", "authorizedUsers", "annualOpsCost", "dataSizeGb", "dbBrand"].forEach(function (field) {
             if (!p[field] && payload[field]) p[field] = payload[field];
           });
           function mergeIds(field) {
