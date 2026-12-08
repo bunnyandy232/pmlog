@@ -1169,10 +1169,12 @@
         shortEl.readOnly = false;
         shortEl.classList.remove("readonly-field");
       }
+      if (shortId === "d-system-short") syncSystemMirrors();
     }
     function applySystemMetaToBasicForm(hit) {
       if (!hit) return;
       if (hit.short) setVal("d-system-short", hit.short);
+      syncSystemMirrors();
       if (hit.sysDept) {
         renderMultiSelect(document.getElementById("d-sys-dept"), PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || [], hit.sysDept || "", {
           searchable: true,
@@ -1226,6 +1228,7 @@
           applySystemShort(name, shortId, false);
           var hit = PMLOG.Store.findSystem(String(name || "").trim());
           if (hit && el && el.id === "d-system-name") applySystemMetaToBasicForm(hit);
+          else if (el && el.id === "d-system-name") syncSystemMirrors();
         }
       });
       applySystemShort(selected || "", shortId, false);
@@ -1941,25 +1944,48 @@
     }
     function dash(v) { return v ? escapeHtml(v) : "—"; }
 
-    function setSysInfoCollapsed(collapsed) {
-      var box = document.getElementById("mod-sys-info");
-      var wrap = document.getElementById("mod-basic");
-      var btn = document.getElementById("btn-sys-more");
-      if (box) box.classList.toggle("is-collapsed", !!collapsed);
-      if (wrap) wrap.classList.toggle("sys-open", !collapsed);
-      if (btn) {
-        btn.textContent = collapsed ? "更多" : "收起";
-        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      }
+    var basicActiveTab = "proj";
+    function syncSystemMirrors() {
+      var nameEl = document.getElementById("d-system-name");
+      var name = nameEl ? readMultiSelect(nameEl).trim() : "";
+      var shortName = ((document.getElementById("d-system-short") || {}).value || "").trim();
+      setVal("d-system-name-mirror", name);
+      setVal("d-system-short-mirror", shortName);
+    }
+    function setBasicTab(tab) {
+      basicActiveTab = tab === "sys" ? "sys" : "proj";
+      document.querySelectorAll("[data-basic-tab]").forEach(function (btn) {
+        var on = btn.getAttribute("data-basic-tab") === basicActiveTab;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      document.querySelectorAll("[data-basic-panel]").forEach(function (panel) {
+        var on = panel.getAttribute("data-basic-panel") === basicActiveTab;
+        panel.classList.toggle("is-active", on);
+        if (on) panel.removeAttribute("hidden");
+        else panel.setAttribute("hidden", "");
+      });
+      if (basicActiveTab === "sys") syncSystemMirrors();
+      applyBasicPanelVisibility();
+    }
+    function applyBasicPanelVisibility() {
+      var projView = document.getElementById("basic-view");
+      var sysView = document.getElementById("sys-view");
+      var projForm = document.getElementById("basic-form-proj");
+      var sysForm = document.getElementById("basic-form-sys");
+      var showProj = basicActiveTab === "proj";
+      var showSys = basicActiveTab === "sys";
+      if (projView) projView.classList.toggle("hidden", basicEditMode || !showProj);
+      if (sysView) sysView.classList.toggle("hidden", basicEditMode || !showSys);
+      if (projForm) projForm.classList.toggle("hidden", !basicEditMode || !showProj);
+      if (sysForm) sysForm.classList.toggle("hidden", !basicEditMode || !showSys);
     }
     function setBasicMode(editing) {
       basicEditMode = !!editing;
       document.getElementById("basic-actions-view").classList.toggle("hidden", basicEditMode);
       document.getElementById("basic-actions-edit").classList.toggle("hidden", !basicEditMode);
-      document.getElementById("basic-view").classList.toggle("hidden", basicEditMode);
-      document.getElementById("basic-form").classList.toggle("hidden", !basicEditMode);
-      var sysView = document.getElementById("sys-view");
-      if (sysView) sysView.classList.toggle("hidden", basicEditMode);
+      applyBasicPanelVisibility();
+      if (basicEditMode) syncSystemMirrors();
     }
     function setTaskMode() { /* 子任务改为常态录入，无编辑态切换 */ }
     function monthToCn(v) {
@@ -1994,6 +2020,8 @@
       setText("v-project-risk", p.projectRisk);
       setText("v-system-name", p.systemName);
       setText("v-system-short", p.systemShort);
+      setText("v-system-name-proj", p.systemName);
+      setText("v-system-short-proj", p.systemShort);
       document.getElementById("v-sys-dept").innerHTML = truncateMultiHtml(
         String(p.sysDept || p.reqDept || "").split(/[、,，;；]+/),
         3
@@ -2048,6 +2076,7 @@
       setVal("d-db-brand", p.dbBrand);
       renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
+      syncSystemMirrors();
     }
 
     var editingSubtaskId = null;
@@ -2293,19 +2322,22 @@
       fillBasicView(p);
       fillBasicForm(p);
       setBasicMode(basicEditMode);
-      setSysInfoCollapsed(false);
+      setBasicTab(basicActiveTab || "proj");
       syncOpenTaskButton();
       collapseTaskForm();
       renderSubtaskArchive(p);
     }
-    (function bindSysMore() {
-      var btn = document.getElementById("btn-sys-more");
-      if (!btn) return;
-      btn.onclick = function () {
-        var box = document.getElementById("mod-sys-info");
-        var collapsed = !(box && box.classList.contains("is-collapsed"));
-        setSysInfoCollapsed(collapsed);
-      };
+    (function bindBasicTabs() {
+      document.querySelectorAll("[data-basic-tab]").forEach(function (btn) {
+        btn.onclick = function () {
+          setBasicTab(btn.getAttribute("data-basic-tab"));
+        };
+      });
+      var shortEl = document.getElementById("d-system-short");
+      if (shortEl) {
+        shortEl.addEventListener("input", syncSystemMirrors);
+        shortEl.addEventListener("change", syncSystemMirrors);
+      }
     })();
 
     document.getElementById("btn-delete-project").onclick = async function () {
