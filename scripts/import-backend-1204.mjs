@@ -182,14 +182,32 @@ function loadPeople() {
   const dataJs = readFileSync(resolve(root, "local/data.js"), "utf8");
   const people = [];
   // 避免匹配到 username: 中的 name:
-  const re = /\{\s*id:\s*"([^"]+)"[\s\S]*?\bname:\s*"([^"]+)"/g;
+  const re = /\{\s*id:\s*"([^"]+)"[\s\S]*?username:\s*"([^"]+)"[\s\S]*?\bname:\s*"([^"]+)"/g;
   let m;
   while ((m = re.exec(dataJs))) {
-    people.push({ id: m[1], name: m[2] });
+    people.push({ id: m[1], username: m[2], name: m[3] });
   }
   const byName = {};
   people.forEach((p) => { byName[p.name] = p.id; });
   return { people, byName };
+}
+
+async function preferCloudPeopleIds(byName) {
+  const env = loadEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return byName;
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+  const { data, error } = await admin.from("profiles").select("id,username,display_name");
+  if (error) {
+    console.warn("profiles load failed, keep local ids", error.message);
+    return byName;
+  }
+  const next = Object.assign({}, byName);
+  (data || []).forEach((p) => {
+    if (p.display_name && p.id) next[p.display_name] = p.id;
+  });
+  return next;
 }
 
 function splitPeople(text) {
@@ -362,7 +380,8 @@ import { readdirSync } from "fs";
 
 const backendRows = await readBackendRows();
 const refSystems = readRefSystems();
-const { byName } = loadPeople();
+const loaded = loadPeople();
+const byName = await preferCloudPeopleIds(loaded.byName);
 
 const systemMap = new Map();
 backendRows.forEach((o) => {

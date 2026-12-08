@@ -15,6 +15,14 @@ window.PMLOG = window.PMLOG || {};
     } catch (e) { /* ignore */ }
   }
 
+  function resolvePersonId(id) {
+    if (!id) return id;
+    if (typeof PMLOG.resolveUserId === "function") return PMLOG.resolveUserId(id);
+    return id;
+  }
+  function remapPersonIds(list) {
+    return (list || []).map(resolvePersonId).filter(Boolean);
+  }
   function normalizeProject(p) {
     if (!p || typeof p !== "object") return p;
     if (p.funcDesc == null) p.funcDesc = p.matter || "";
@@ -37,6 +45,9 @@ window.PMLOG = window.PMLOG || {};
     if (!p.inbox || typeof p.inbox !== "object") p.inbox = {};
     if (!Array.isArray(p.leadIds)) p.leadIds = [];
     if (!Array.isArray(p.collabIds)) p.collabIds = [];
+    p.leadIds = remapPersonIds(p.leadIds);
+    p.collabIds = remapPersonIds(p.collabIds);
+    if (p.createdBy) p.createdBy = resolvePersonId(p.createdBy);
     if (p.planStart == null) p.planStart = p.start || "";
     if (p.planEnd == null) p.planEnd = p.end || "";
     if (p.actualStart == null) p.actualStart = "";
@@ -68,6 +79,9 @@ window.PMLOG = window.PMLOG || {};
       if (t.matter == null) t.matter = "";
       if (!Array.isArray(t.leadIds)) t.leadIds = [];
       if (!Array.isArray(t.collabIds)) t.collabIds = [];
+      t.leadIds = remapPersonIds(t.leadIds);
+      t.collabIds = remapPersonIds(t.collabIds);
+      if (t.createdBy) t.createdBy = resolvePersonId(t.createdBy);
       if (t.kind !== "done") t.kind = t.kind === "plan" ? "plan" : (t.kind || "plan");
       if (t.nature !== "assign" && t.nature !== "self") t.nature = t.nature || "";
       if (t.planStart == null) t.planStart = t.startDate || t.createdAt || "";

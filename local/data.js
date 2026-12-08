@@ -323,7 +323,20 @@ window.PMLOG = window.PMLOG || {};
   PMLOG.USERS = PMLOG.PEOPLE.slice();
 
   PMLOG.userById = function (id) {
-    return (PMLOG.USERS || []).find(function (u) { return u.id === id; }) || null;
+    if (!id) return null;
+    var hit = (PMLOG.USERS || []).find(function (u) { return u.id === id; });
+    if (hit) return hit;
+    // 兼容本地种子 id（u_*）：按 username/姓名映射到云端用户
+    var local = (PMLOG.PEOPLE || []).find(function (u) { return u.id === id; });
+    if (!local) return null;
+    return (PMLOG.USERS || []).find(function (u) {
+      return (local.username && u.username === local.username) || u.name === local.name;
+    }) || local;
+  };
+
+  PMLOG.resolveUserId = function (id) {
+    var u = PMLOG.userById(id);
+    return u && u.id ? u.id : id;
   };
 
   PMLOG.userByName = function (name) {
