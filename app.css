@@ -809,17 +809,32 @@ a.brand-inline:visited span {
 .panel-new-project {
   min-height: calc(100vh - 150px);
 }
-/* 新建项目：宽屏平铺更多列 */
+/* 新增项目：每行 5 项 */
 .new-project-form {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px 12px;
   max-width: 100%;
 }
-.new-project-form .form-row.full { grid-column: 1 / -1; }
+.new-project-form .form-row.full,
+.new-project-form .form-actions.full,
+.new-project-form .new-desc-risk { grid-column: 1 / -1; }
+.new-project-form .new-desc-risk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  min-width: 0;
+}
+.new-project-form .new-desc-risk .form-row {
+  margin: 0;
+  min-width: 0;
+}
 .new-project-form textarea {
-  width: 100%; box-sizing: border-box; min-height: 88px; resize: vertical;
-  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px;
   font: inherit; font-size: 12.5px; font-weight: 400; background: var(--input-bg); color: var(--ink);
+}
+.new-project-form .new-desc-risk textarea {
+  min-height: 140px;
 }
 .new-project-form .form-row {
   min-width: 0;
@@ -853,6 +868,7 @@ a.brand-inline:visited span {
 }
 @media (max-width: 720px) {
   .new-project-form { grid-template-columns: 1fr; }
+  .new-project-form .new-desc-risk { grid-template-columns: 1fr; }
 }
 .page-new .new-system-bar {
   margin-bottom: 2px;

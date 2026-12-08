@@ -1034,6 +1034,23 @@ window.PMLOG = window.PMLOG || {};
       return t;
     },
 
+    /** 将已完成任务对改回执行中（清除 completed，并清空实际完成时间） */
+    reopenTask: function (projectId, taskId) {
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var t = (p.tasks || []).find(function (x) { return x.id === taskId; });
+      if (!t) throw new Error("任务不存在");
+      (p.tasks || []).forEach(function (x) {
+        if (!x) return;
+        if (x.id !== t.id && !(t.pairId && x.pairId === t.pairId)) return;
+        x.completed = false;
+        x.actualEnd = "";
+      });
+      touchProject(p);
+      this.save();
+      return t;
+    },
+
     removeTask: function (projectId, taskId) {
       var p = this.byId(projectId);
       if (!p) return;

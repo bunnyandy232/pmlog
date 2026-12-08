@@ -886,7 +886,7 @@
       var tb = document.getElementById("project-tbody");
       if (!rows.length) {
         var emptyMsg = String(nameQuery || "").trim() ? "未找到匹配的项目或任务" : "暂无任务明细";
-        tb.innerHTML = "<tr><td colspan=\"7\" class=\"empty-cell\">" + emptyMsg + "</td></tr>";
+        tb.innerHTML = "<tr><td colspan=\"9\" class=\"empty-cell\">" + emptyMsg + "</td></tr>";
         return;
       }
       tb.innerHTML = rows.map(function (row, idx) {
@@ -917,6 +917,7 @@
             "<div class=\"home-desc-line\"><span class=\"home-desc-k\">完成情况描述</span><span class=\"home-desc-v\">" +
             escapeHtml(doneDesc || "—") + "</span></div></div>")
           : "—";
+        var status = t ? taskStatusOf(t, p) : { key: "doing", text: "—" };
         var leadIds = (t && t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
         var leadText = (leadIds || []).map(userName).filter(Boolean).join("、") || "—";
         return "<tr>" +
@@ -924,9 +925,11 @@
           "<td>" + escapeHtml(p.category || "—") + "</td>" +
           "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
           escapeHtml(p.name) + "</a></td>" +
+          "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
           "<td class=\"col-matter\">" + matterHtml + "</td>" +
           "<td class=\"col-home-desc\">" + descHtml + "</td>" +
           "<td>" + escapeHtml(planText) + "</td>" +
+          "<td><span class=\"task-status-pill task-status-" + status.key + "\">" + escapeHtml(status.text) + "</span></td>" +
           "<td>" + escapeHtml(leadText) + "</td></tr>";
       }).join("");
     }
@@ -2436,7 +2439,10 @@
             actions += "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-del=\"" +
               escapeHtml(t.id) + "\">删除</button>";
           }
-        } else if (!pairCompleted(p, t)) {
+        } else if (pairCompleted(p, t)) {
+          actions += "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-task-reopen=\"" +
+            escapeHtml(t.id) + "\">改回执行中</button>";
+        } else {
           actions += "<button type=\"button\" class=\"btn btn-primary btn-sm\" data-task-complete=\"" +
             escapeHtml(t.id) + "\">完成</button>";
         }
@@ -2613,6 +2619,11 @@
             actualEnd: actualEnd || "",
             deliverable: deliverable || ""
           });
+          // 完成情况行保存后若仍标记完成但清空了实际完成时间，允许改回执行中
+          var curP = PMLOG.Store.byId(currentDetailId);
+          if (pairCompleted(curP, editing) && !String(actualEnd || "").trim()) {
+            PMLOG.Store.reopenTask(currentDetailId, editingSubtaskId);
+          }
         } else {
           var matterTrim = String(document.getElementById("st-matter").value || "").trim();
           var planStart = String(document.getElementById("st-plan-start").value || "").trim();
@@ -2674,15 +2685,26 @@
         var editBtn = e.target.closest("[data-task-edit]");
         var delBtn = e.target.closest("[data-task-del]");
         var doneBtn = e.target.closest("[data-task-complete]");
-        if (!editBtn && !delBtn && !doneBtn) return;
+        var reopenBtn = e.target.closest("[data-task-reopen]");
+        if (!editBtn && !delBtn && !doneBtn && !reopenBtn) return;
         var tid = (editBtn && editBtn.getAttribute("data-task-edit")) ||
           (delBtn && delBtn.getAttribute("data-task-del")) ||
-          (doneBtn && doneBtn.getAttribute("data-task-complete"));
+          (doneBtn && doneBtn.getAttribute("data-task-complete")) ||
+          (reopenBtn && reopenBtn.getAttribute("data-task-reopen"));
         var p = PMLOG.Store.byId(currentDetailId);
         var task = ((p && p.tasks) || []).find(function (t) { return t.id === tid; });
         if (!task) return;
         if (editBtn) {
           beginEditSubtask(task);
+          return;
+        }
+        if (reopenBtn) {
+          if (!pairCompleted(p, task)) return;
+          if (!(await confirmDialog("确认将任务「" + (task.matter || "未命名") + "」改回执行中？"))) return;
+          PMLOG.Store.reopenTask(currentDetailId, tid);
+          fillDetail(PMLOG.Store.byId(currentDetailId));
+          auditOp("将任务「" + (task.matter || "") + "」改回执行中");
+          if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
           return;
         }
         if (doneBtn) {
