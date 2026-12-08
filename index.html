@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208c" />
+  <link rel="stylesheet" href="app.css?v=20261208d" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -274,7 +274,8 @@
               </label>
             </div>
             <div class="form-actions list-actions-main">
-              <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新建项目</button>
+              <button type="button" class="btn btn-primary btn-emphasis" id="btn-new-project">新增项目</button>
+              <button type="button" class="btn btn-primary btn-emphasis" id="btn-open-new-system">新增系统</button>
               <button type="button" class="btn btn-primary btn-emphasis" id="btn-import-project" title="支持导入 xlsx">导入项目</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-download-import-template" title="下载导入模板">下载导入模板</button>
               <input type="file" id="import-project-file" class="sr-only" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
@@ -368,7 +369,7 @@
                 <label>项目协同人</label>
                 <div class="ms-select" id="d-collabs" data-picker="collabs" data-placeholder="请选择协同人（可多选，可搜索）" data-select-all="1"></div>
               </div>
-              <div class="form-row"><label for="d-plan-start">项目计划开始时间</label><input type="date" id="d-plan-start" /></div>
+              <div class="form-row"><label class="req-label" for="d-plan-start">项目计划开始时间 *</label><input type="date" id="d-plan-start" required /></div>
               <div class="form-row"><label class="req-label" for="d-plan-end">项目计划完成时间 *</label><input type="date" id="d-plan-end" required /></div>
               <div class="form-row"><label for="d-actual-start">项目实际开始时间</label><input type="date" id="d-actual-start" /></div>
               <div class="form-row"><label for="d-actual-end">项目实际完成时间</label><input type="date" id="d-actual-end" /></div>
@@ -460,8 +461,8 @@
                 <div class="ms-select" id="st-collabs" data-picker="collabs" data-placeholder="请选择协同（可多选，可搜索）" data-select-all="1"></div>
               </div>
               <div class="form-row st-deliverable"><label for="st-deliverable">任务交付物</label><input id="st-deliverable" placeholder="可选" /></div>
-              <div class="form-row"><label for="st-plan-start">任务计划开始时间</label><input type="date" id="st-plan-start" /></div>
-              <div class="form-row st-plan-end"><label for="st-plan-end">任务计划完成时间 *</label><input type="date" id="st-plan-end" /></div>
+              <div class="form-row"><label class="req-label" for="st-plan-start">任务计划开始时间 *</label><input type="date" id="st-plan-start" required /></div>
+              <div class="form-row st-plan-end"><label class="req-label" for="st-plan-end">任务计划完成时间 *</label><input type="date" id="st-plan-end" required /></div>
               <div class="form-row"><label for="st-actual-start">任务实际开始时间</label><input type="date" id="st-actual-start" /></div>
               <div class="form-row st-actual-end"><label for="st-actual-end">任务实际完成时间</label><input type="date" id="st-actual-end" /></div>
             </div>
@@ -499,55 +500,88 @@
       <main id="view-new" class="page page-new hidden">
         <div class="detail-top">
           <button type="button" class="btn btn-ghost btn-sm" id="btn-back-home-new">← 返回列表</button>
-          <div class="detail-title"><strong>新建项目</strong></div>
+          <div class="detail-title"><strong>新增项目</strong></div>
         </div>
         <section class="panel panel-new-project">
           <form id="new-form" class="pf-grid dense new-project-form">
-            <div class="form-row full new-system-bar">
-              <div class="new-system-actions">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-new-system">新建系统</button>
-                <span class="new-system-hint">新建项目前，须先行添加新建系统</span>
-              </div>
-            </div>
+            <div class="form-row"><label class="req-label" for="n-category">项目类别 *</label><select id="n-category" required></select></div>
+            <div class="form-row"><label class="req-label" for="n-name">项目名称 *</label><input id="n-name" required /></div>
             <div class="form-row">
-              <label>系统名称 *</label>
-              <div class="ms-select" id="n-system-name" data-placeholder="请选择系统（可搜索，可新建）"></div>
-            </div>
-            <div class="form-row"><label for="n-system-short">系统简称 *</label>
-              <input id="n-system-short" placeholder="选择已有系统自动带出；新建时必填" />
-            </div>
-            <div class="form-row"><label for="n-category">项目类别 *</label><select id="n-category" required></select></div>
-            <div class="form-row"><label for="n-name">项目名称 *</label><input id="n-name" required /></div>
-            <div class="form-row">
-              <label>项目牵头人 *</label>
+              <label class="req-label">项目牵头人 *</label>
               <div class="ms-select" id="n-leads" data-picker="leads" data-placeholder="请选择牵头（可搜索）"></div>
             </div>
             <div class="form-row">
               <label>项目协同人</label>
               <div class="ms-select" id="n-collabs" data-picker="collabs" data-placeholder="请选择协同人（可搜索）" data-select-all="1"></div>
             </div>
-            <div class="form-row">
-              <label>系统管理部门</label>
-              <div class="ms-select" id="n-sys-dept" data-placeholder="请选择部门（可搜索）"></div>
-            </div>
-            <div class="form-row">
-              <label>系统供应商</label>
-              <div class="ms-select" id="n-vendor" data-placeholder="请选择供应商（可搜索）"></div>
-            </div>
-            <div class="form-row"><label for="n-ops-owner">运维人员</label><input id="n-ops-owner" /></div>
-            <div class="form-row"><label for="n-plan-start">项目计划开始时间</label><input type="date" id="n-plan-start" /></div>
-            <div class="form-row"><label for="n-plan-end">项目计划完成时间 *</label><input type="date" id="n-plan-end" required /></div>
+            <div class="form-row"><label class="req-label" for="n-plan-start">项目计划开始时间 *</label><input type="date" id="n-plan-start" required /></div>
+            <div class="form-row"><label class="req-label" for="n-plan-end">项目计划完成时间 *</label><input type="date" id="n-plan-end" required /></div>
             <div class="form-row"><label for="n-actual-start">项目实际开始时间</label><input type="date" id="n-actual-start" /></div>
             <div class="form-row"><label for="n-actual-end">项目实际完成时间</label><input type="date" id="n-actual-end" /></div>
+            <div class="form-row"><label>创建人</label><input id="n-creator" readonly class="readonly-field" /></div>
+            <div class="form-row"><label>创建时间</label><input id="n-created" readonly class="readonly-field" /></div>
             <div class="form-row full"><label for="n-project-desc">项目描述</label>
-              <textarea id="n-project-desc" rows="4" placeholder="可选"></textarea>
+              <textarea id="n-project-desc" rows="3" placeholder="可选"></textarea>
             </div>
             <div class="form-row full"><label for="n-project-risk">项目风险</label>
-              <textarea id="n-project-risk" rows="4" placeholder="可选"></textarea>
+              <textarea id="n-project-risk" rows="3" placeholder="可选"></textarea>
             </div>
             <div class="form-actions full">
               <button type="submit" class="btn btn-primary btn-sm">保存项目</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-new">取消</button>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <main id="view-new-system" class="page page-new hidden">
+        <div class="detail-top">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-home-new-system">← 返回列表</button>
+          <div class="detail-title"><strong>新增系统</strong></div>
+        </div>
+        <section class="panel panel-new-project">
+          <form id="new-system-form" class="pf-grid dense new-system-form" onsubmit="return false;">
+            <div class="form-row full ns-project-row">
+              <label class="req-label">所属项目 *</label>
+              <div class="ns-project-pick">
+                <div class="ms-select" id="ns-project" data-placeholder="请选择已有项目（可搜索）"></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-ns-jump-new-project" title="无预设项目时可跳转新增">新增项目</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="req-label">系统名称 *</label>
+              <div class="ms-select" id="ns-system-name" data-placeholder="请选择或新建系统（可搜索）"></div>
+            </div>
+            <div class="form-row"><label class="req-label" for="ns-system-short">系统简称 *</label>
+              <input id="ns-system-short" placeholder="选择已有系统自动带出，新建可手填" />
+            </div>
+            <div class="form-row">
+              <label>系统管理部门</label>
+              <div class="ms-select" id="ns-sys-dept" data-placeholder="请选择部门（可搜索）"></div>
+            </div>
+            <div class="form-row"><label for="ns-dept-contact">管理部门对接人</label><input id="ns-dept-contact" /></div>
+            <div class="form-row"><label for="ns-sys-golive">系统上线日期</label><input type="month" id="ns-sys-golive" /></div>
+            <div class="form-row"><label for="ns-auth-users">授权用户数</label><input id="ns-auth-users" /></div>
+            <div class="form-row"><label for="ns-annual-ops">年运维费用</label><input id="ns-annual-ops" /></div>
+            <div class="form-row"><label for="ns-sys-importance">系统重要性</label><select id="ns-sys-importance"></select></div>
+            <div class="form-row"><label for="ns-build-mode">建设方式</label><select id="ns-build-mode"></select></div>
+            <div class="form-row"><label for="ns-pm">项目经理</label><input id="ns-pm" /></div>
+            <div class="form-row"><label for="ns-ops-owner">运维人员</label><input id="ns-ops-owner" /></div>
+            <div class="form-row"><label for="ns-sys-status">系统状态</label><select id="ns-sys-status"></select></div>
+            <div class="form-row"><label for="ns-sys-nature">系统性质</label><select id="ns-sys-nature"></select></div>
+            <div class="form-row">
+              <label>系统供应商</label>
+              <div class="ms-select" id="ns-vendor" data-placeholder="请选择供应商（可搜索）"></div>
+            </div>
+            <div class="form-row"><label for="ns-ops-org">运维单位</label><input id="ns-ops-org" /></div>
+            <div class="form-row"><label for="ns-data-size">数据存储量大小（GB）</label><input id="ns-data-size" inputmode="decimal" /></div>
+            <div class="form-row"><label for="ns-db-brand">数据库品牌</label><input id="ns-db-brand" /></div>
+            <div class="form-row full"><label for="ns-sys-func">系统功能描述</label>
+              <textarea id="ns-sys-func" rows="2" placeholder="可选"></textarea>
+            </div>
+            <div class="form-actions full">
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-save-new-system">保存系统</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-new-system">取消</button>
             </div>
           </form>
         </section>
@@ -560,14 +594,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208c" defer></script>
-  <script src="supabase-client.js?v=20261208c" defer></script>
-  <script src="data.js?v=20261208c" defer></script>
-  <script src="admin-users.js?v=20261208c" defer></script>
-  <script src="admin-api.js?v=20261208c" defer></script>
-  <script src="auth.js?v=20261208c" defer></script>
-  <script src="store.js?v=20261208c" defer></script>
-  <script src="audit.js?v=20261208c" defer></script>
-  <script src="app.js?v=20261208c" defer></script>
+  <script src="config.js?v=20261208d" defer></script>
+  <script src="supabase-client.js?v=20261208d" defer></script>
+  <script src="data.js?v=20261208d" defer></script>
+  <script src="admin-users.js?v=20261208d" defer></script>
+  <script src="admin-api.js?v=20261208d" defer></script>
+  <script src="auth.js?v=20261208d" defer></script>
+  <script src="store.js?v=20261208d" defer></script>
+  <script src="audit.js?v=20261208d" defer></script>
+  <script src="app.js?v=20261208d" defer></script>
 </body>
 </html>

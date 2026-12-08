@@ -1076,9 +1076,44 @@ body.is-employee .req-emp { display: inline; }
 #basic-form-proj.pf-grid-proj label,
 #basic-form-sys.pf-grid-sys label { font-weight: 400; }
 #mod-basic #basic-form-proj .req-label,
-#mod-basic #basic-form-sys .req-label {
+#mod-basic #basic-form-sys .req-label,
+#mod-tasks .req-label,
+#view-new .req-label,
+#view-new-system .req-label {
   color: var(--rose);
   font-weight: 650;
+}
+.ns-project-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.ns-project-pick .ms-select {
+  flex: 1;
+  min-width: 0;
+}
+.ns-project-pick .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  margin-top: 0;
+}
+.new-system-form {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 12px;
+  max-width: 100%;
+}
+.new-system-form .form-row.full,
+.new-system-form .form-actions.full { grid-column: 1 / -1; }
+@media (max-width: 1400px) {
+  .new-system-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .new-system-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .new-system-form { grid-template-columns: 1fr; }
+  .ns-project-pick { flex-direction: column; }
 }
 @media (max-width: 1400px) {
   .info-grid-proj, .info-grid-sys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
