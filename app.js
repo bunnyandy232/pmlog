@@ -2630,10 +2630,15 @@
       if (!(await confirmDialog(
         "确认删除项目" + label + "？\n将同时删除其下全部任务（当前 " + taskCount + " 条），删除后不可恢复。"
       ))) return;
+      var delBtn = document.getElementById("btn-delete-project");
       try {
+        showBusy("正在删除项目…", delBtn);
         PMLOG.Store.removeProject(deleteId);
         if (typeof PMLOG.Store.flushCloud === "function") {
           await PMLOG.Store.flushCloud();
+        }
+        if (PMLOG.Store.byId(deleteId)) {
+          throw new Error("删除未生效，请刷新后重试");
         }
         currentDetailId = null;
         if (location.hash !== "#/") location.hash = "#/";
@@ -2642,6 +2647,9 @@
         alert("项目已删除（含全部下属任务）");
       } catch (err) {
         alert((err && err.message) || String(err));
+      } finally {
+        hideBusy(delBtn);
+        if (delBtn) delBtn.textContent = delBtn.dataset.busyLabel || "删除";
       }
     };
     document.getElementById("btn-edit-basic").onclick = function () {

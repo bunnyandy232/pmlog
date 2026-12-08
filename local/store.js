@@ -197,15 +197,14 @@ window.PMLOG = window.PMLOG || {};
   function isProjectTombstoned(id) {
     return !!(id && projectTombstones[id]);
   }
-  function pruneResolvedTombstones(liveList) {
-    var live = {};
-    (liveList || []).forEach(function (p) {
-      if (p && p.id) live[p.id] = true;
-    });
+  /** 仅按时间过期墓碑；推送成功后不要立刻清，否则其他页签/旧包合并会把项目救回 */
+  function pruneExpiredTombstones() {
+    var maxAge = 7 * 24 * 60 * 60 * 1000;
+    var now = Date.now();
     var changed = false;
     Object.keys(projectTombstones || {}).forEach(function (id) {
-      // 云端/本地均已无此项目：可清墓碑；仍存在则继续拦截
-      if (!live[id]) {
+      var ts = Number(projectTombstones[id]) || 0;
+      if (!ts || now - ts > maxAge) {
         delete projectTombstones[id];
         changed = true;
       }
@@ -213,7 +212,14 @@ window.PMLOG = window.PMLOG || {};
     if (changed) saveTombstones();
   }
 
+  function stripTombstonedProjects(list) {
+    return (list || []).filter(function (p) {
+      return !!(p && p.id && !isProjectTombstoned(p.id));
+    });
+  }
+
   function mergeProjectLists(cloudList, localList) {
+    pruneExpiredTombstones();
     var map = {};
     (cloudList || []).forEach(function (p) {
       if (!p || !p.id) return;
@@ -406,8 +412,7 @@ window.PMLOG = window.PMLOG || {};
             continue;
           }
           failStreak = 0;
-          // 推送成功后：已不在包内的删除墓碑可清理
-          pruneResolvedTombstones(bodyPayload);
+          pruneExpiredTombstones();
         } catch (e) {
           console.warn("spa-bundle push failed", e);
           failStreak += 1;
@@ -698,9 +703,9 @@ window.PMLOG = window.PMLOG || {};
 
     reload: async function () {
       // 先刷本地；再与云端按项目合并（保留 updatedAt 更新、内容更完整的一侧）
-      var localBefore = (this.projects && this.projects.length)
-        ? this.projects
-        : (loadRaw() || []);
+      var localBefore = stripTombstonedProjects(
+        (this.projects && this.projects.length) ? this.projects : (loadRaw() || [])
+      );
       // 启动路径必须可超时退出，否则 spa-bundle PUT 挂起时首页会永久空白
       await flushPushCloudBounded(FLUSH_TIMEOUT_MS);
       var cloud = await pullCloud();
@@ -710,14 +715,19 @@ window.PMLOG = window.PMLOG || {};
           this.projects = [];
           persist(this.projects);
         } else {
-          this.projects = mergeProjectLists(cloud, localBefore).map(normalizeProject);
+          this.projects = stripTombstonedProjects(
+            mergeProjectLists(cloud, localBefore).map(normalizeProject)
+          );
           persist(this.projects);
           // 回写云端：入队即可，不阻塞首页渲染；后台继续带超时重试
+          // 若存在墓碑，整包覆盖，防止合并把已删项目写回
+          if (Object.keys(projectTombstones || {}).length) pushReplaceAll = true;
           pushCloud(this.projects);
         }
       } else if (localBefore && localBefore.length) {
         this.projects = localBefore.map(normalizeProject);
         persist(this.projects);
+        if (Object.keys(projectTombstones || {}).length) pushReplaceAll = true;
         pushCloud(this.projects);
       } else {
         // 无云端且无本地：保持空列表（不再写入演示种子）
@@ -799,8 +809,8 @@ window.PMLOG = window.PMLOG || {};
     },
 
     save: function () {
-      // 保存前规范化，保证 tasks/progress 始终为数组
-      this.projects = (this.projects || []).map(normalizeProject);
+      // 保存前规范化，保证 tasks/progress 始终为数组；并剔除墓碑项目
+      this.projects = stripTombstonedProjects((this.projects || []).map(normalizeProject));
       persist(this.projects);
       return pushCloud(this.projects);
     },
@@ -839,8 +849,10 @@ window.PMLOG = window.PMLOG || {};
       var target = (this.projects || []).find(function (p) { return p && p.id === id; });
       this.projects = (this.projects || []).filter(function (p) { return p.id !== id; });
       if (this.projects.length === before) throw new Error("项目不存在");
-      // 任务寄托在项目下：删项目即连带移除全部 tasks；墓碑阻止云端合并救回
+      // 任务寄托在项目下：删项目即连带移除全部 tasks
+      // 墓碑 + 整包覆盖推送：避免与云端合并把项目/任务救回，导致二次导入叠出大量任务
       addProjectTombstone(id);
+      pushReplaceAll = true;
       if (target) {
         try {
           console.info("[pmlog] removed project", id, "tasks=", ((target.tasks || []).length));
@@ -1052,6 +1064,16 @@ window.PMLOG = window.PMLOG || {};
         if (Array.isArray(task.collabIds)) target.collabIds = task.collabIds.slice();
       }
 
+      function sameSchedule(anchor) {
+        if (!anchor) return false;
+        var pe = String((task && task.planEnd) || "").trim();
+        var ps = String((task && (task.planStart || task.startDate)) || "").trim();
+        var xpe = String(anchor.planEnd || "").trim();
+        var xps = String(anchor.planStart || anchor.startDate || "").trim();
+        if (pe && xpe && pe !== xpe) return false;
+        if (ps && xps && ps !== xps) return false;
+        return true;
+      }
       function findOpenPairByMatter() {
         var pairs = {};
         var order = [];
@@ -1072,11 +1094,19 @@ window.PMLOG = window.PMLOG || {};
             return pair;
           }
         }
+        // 二次导入去重：同事项 + 同计划时间 → 更新已有配对，不新建
+        for (var k = order.length - 1; k >= 0; k--) {
+          var pairSame = self.findTaskPair(p, order[k]);
+          var anchor = pairSame.plan || pairSame.done;
+          if (!anchor || !sameSchedule(anchor)) continue;
+          if (kind === "plan" && pairSame.plan) return pairSame;
+          if (kind === "done" && (pairSame.done || pairSame.plan)) return pairSame;
+        }
         // 完成情况：若已有同事项计划侧，优先挂到最近一对
         if (kind === "done") {
           for (var j = order.length - 1; j >= 0; j--) {
             var pair2 = self.findTaskPair(p, order[j]);
-            if (pair2.plan) return pair2;
+            if (pair2.plan && sameSchedule(pair2.plan)) return pair2;
           }
         }
         return null;
