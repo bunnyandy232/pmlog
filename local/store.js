@@ -172,14 +172,57 @@ window.PMLOG = window.PMLOG || {};
     return b;
   }
 
+  /** 已删除项目墓碑：避免「本地删除 → 推送时与云端合并」把项目（及下属任务）救回 */
+  var TOMBSTONE_KEY = "pmlog_project_tombstones_v1";
+  function loadTombstones() {
+    try {
+      var raw = localStorage.getItem(TOMBSTONE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  var projectTombstones = loadTombstones();
+  function saveTombstones() {
+    try {
+      localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(projectTombstones || {}));
+    } catch (e) { /* ignore */ }
+  }
+  function addProjectTombstone(id) {
+    if (!id) return;
+    projectTombstones[id] = Date.now();
+    saveTombstones();
+  }
+  function isProjectTombstoned(id) {
+    return !!(id && projectTombstones[id]);
+  }
+  function pruneResolvedTombstones(liveList) {
+    var live = {};
+    (liveList || []).forEach(function (p) {
+      if (p && p.id) live[p.id] = true;
+    });
+    var changed = false;
+    Object.keys(projectTombstones || {}).forEach(function (id) {
+      // 云端/本地均已无此项目：可清墓碑；仍存在则继续拦截
+      if (!live[id]) {
+        delete projectTombstones[id];
+        changed = true;
+      }
+    });
+    if (changed) saveTombstones();
+  }
+
   function mergeProjectLists(cloudList, localList) {
     var map = {};
     (cloudList || []).forEach(function (p) {
       if (!p || !p.id) return;
+      if (isProjectTombstoned(p.id)) return;
       map[p.id] = normalizeProject(p);
     });
     (localList || []).forEach(function (p) {
       if (!p || !p.id) return;
+      if (isProjectTombstoned(p.id)) return;
       normalizeProject(p);
       map[p.id] = map[p.id] ? preferProject(map[p.id], p) : p;
     });
@@ -363,6 +406,8 @@ window.PMLOG = window.PMLOG || {};
             continue;
           }
           failStreak = 0;
+          // 推送成功后：已不在包内的删除墓碑可清理
+          pruneResolvedTombstones(bodyPayload);
         } catch (e) {
           console.warn("spa-bundle push failed", e);
           failStreak += 1;
@@ -791,8 +836,16 @@ window.PMLOG = window.PMLOG || {};
 
     removeProject: function (id) {
       var before = (this.projects || []).length;
+      var target = (this.projects || []).find(function (p) { return p && p.id === id; });
       this.projects = (this.projects || []).filter(function (p) { return p.id !== id; });
       if (this.projects.length === before) throw new Error("项目不存在");
+      // 任务寄托在项目下：删项目即连带移除全部 tasks；墓碑阻止云端合并救回
+      addProjectTombstone(id);
+      if (target) {
+        try {
+          console.info("[pmlog] removed project", id, "tasks=", ((target.tasks || []).length));
+        } catch (e) { /* ignore */ }
+      }
       this.save();
       return true;
     },

@@ -2623,17 +2623,23 @@
 
     document.getElementById("btn-delete-project").onclick = async function () {
       if (!currentDetailId) return;
-      var p = PMLOG.Store.byId(currentDetailId);
+      var deleteId = currentDetailId;
+      var p = PMLOG.Store.byId(deleteId);
       var label = p ? ("「" + (p.name || "未命名") + "」") : "该项目";
-      if (!(await confirmDialog("确认删除项目" + label + "？删除后不可恢复（含全部子任务归档）。"))) return;
+      var taskCount = p && p.tasks ? p.tasks.length : 0;
+      if (!(await confirmDialog(
+        "确认删除项目" + label + "？\n将同时删除其下全部任务（当前 " + taskCount + " 条），删除后不可恢复。"
+      ))) return;
       try {
-        PMLOG.Store.removeProject(currentDetailId);
-        if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
+        PMLOG.Store.removeProject(deleteId);
+        if (typeof PMLOG.Store.flushCloud === "function") {
+          await PMLOG.Store.flushCloud();
+        }
         currentDetailId = null;
-        location.hash = "#/";
-        refreshHome();
+        if (location.hash !== "#/") location.hash = "#/";
+        else refreshHome();
         auditOp("删除项目" + label);
-        alert("项目已删除");
+        alert("项目已删除（含全部下属任务）");
       } catch (err) {
         alert((err && err.message) || String(err));
       }
