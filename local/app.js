@@ -1488,7 +1488,8 @@
     function resolveSystemFromImport(systemName, systemShort) {
       var name = cellStr(systemName);
       var short = cellStr(systemShort);
-      if (!name) return { error: "缺少系统名称" };
+      if (!name && !short) return { name: "", short: "", known: false, empty: true };
+      if (!name) return { error: "填写了系统简称时须填写系统名称" };
       var hit = PMLOG.Store.findSystem ? PMLOG.Store.findSystem(name) : null;
       if (!hit && PMLOG.SYSTEMS_SEED) {
         hit = (PMLOG.SYSTEMS_SEED || []).find(function (s) { return s.name === name; }) || null;
@@ -1497,13 +1498,20 @@
         if (!short) short = hit.short || "";
       }
       if (!short) return { error: "缺少系统简称（未知系统请填写简称）" };
-      return { name: name, short: short, known: !!hit };
+      return { name: name, short: short, known: !!hit, empty: false };
     }
     function parseTaskNature(raw) {
       var s = cellStr(raw);
       if (!s) return "";
       if (s === "分派" || /assign/i.test(s)) return "assign";
       if (s === "自建" || /self/i.test(s)) return "self";
+      return "";
+    }
+    function parseTaskKind(raw) {
+      var s = cellStr(raw);
+      if (!s) return "";
+      if (s === "完成情况描述" || s === "完成情况" || /^done$/i.test(s)) return "done";
+      if (s === "计划描述" || s === "计划" || /^plan$/i.test(s)) return "plan";
       return "";
     }
     function buildImportPayload(row, actor) {
@@ -1517,16 +1525,19 @@
       );
       var deptRaw = cellStr(rowGet(row, ["系统管理部门", "需求提出部门"]));
       var dept = normalizeSysDepts(deptRaw);
+      var projectPlanStart = parseDateCell(rowGet(row, ["项目计划开始时间"]));
+      var projectPlanEnd = parseDateCell(rowGet(row, ["项目计划完成时间"]));
 
       if (!category) return { error: "缺少项目类别" };
       if (sys.error) return { error: sys.error };
       if (!name) return { error: "缺少项目名称" };
-      if (cellStr(leadRaw) && !lead.ids.length) {
-        return { error: "项目牵头人未匹配到系统人员" };
-      }
+      if (!cellStr(leadRaw)) return { error: "缺少项目牵头人" };
+      if (!lead.ids.length) return { error: "项目牵头人未匹配到系统人员" };
+      if (!projectPlanStart) return { error: "缺少项目计划开始时间" };
+      if (!projectPlanEnd) return { error: "缺少项目计划完成时间" };
 
       var collab = resolveUserIds(rowGet(row, ["项目协同人", "协同责任人"]));
-      var leadIds = lead.ids.length ? lead.ids.slice() : (actor && actor.id ? [actor.id] : []);
+      var leadIds = lead.ids.slice();
       var overlapIds = (collab.ids || []).filter(function (id) {
         return leadIds.indexOf(id) >= 0;
       });
@@ -1541,7 +1552,7 @@
       if (lead.unknown.length) warnings.push("未识别项目牵头：" + lead.unknown.join("、"));
       if (collab.unknown.length) warnings.push("未识别项目协同：" + collab.unknown.join("、"));
       if (dept.unknown.length) warnings.push("未识别系统管理部门：" + dept.unknown.join("、"));
-      if (!sys.known) {
+      if (!sys.empty && !sys.known) {
         try {
           if (PMLOG.Store.upsertSystem) {
             PMLOG.Store.upsertSystem(sys.name, sys.short, {
@@ -1555,7 +1566,7 @@
         }
       }
 
-      var progressDesc = cellStr(rowGet(row, ["任务完成/计划描述", "完成/计划描述", "完成情况描述"]));
+      var progressDesc = cellStr(rowGet(row, ["任务完成/计划描述", "完成/计划描述", "完成情况描述", "计划描述"]));
       var deliverable = cellStr(rowGet(row, ["任务交付物", "交付物"]));
       // 旧模板「预计目标描述」兼容：无交付物列时并入完成/计划描述
       var legacyTarget = cellStr(rowGet(row, ["预计目标描述", "目标描述"]));
@@ -1570,21 +1581,24 @@
       var planEnd = parseDateCell(rowGet(row, ["任务计划完成时间", "计划完成时间"]));
       var natureRaw = rowGet(row, ["任务性质"]);
       var nature = parseTaskNature(natureRaw);
+      var kindRaw = rowGet(row, ["任务类型"]);
+      var kind = parseTaskKind(kindRaw);
       var taskLeadRaw = rowGet(row, ["任务牵头人"]);
       var taskLead = resolveUserIds(taskLeadRaw);
       var taskCollab = resolveUserIds(rowGet(row, ["任务协同人"]));
       var initialTask = null;
-      if (matter || progressDesc || deliverable || planEnd || taskPlanStart || cellStr(natureRaw) || cellStr(taskLeadRaw)) {
+      if (matter || progressDesc || deliverable || planEnd || taskPlanStart || cellStr(natureRaw) || cellStr(kindRaw) || cellStr(taskLeadRaw)) {
         if (!matter) return { error: "填写了任务相关列时，任务事项/功能为必填" };
         if (!progressDesc) return { error: "填写了任务相关列时，任务完成/计划描述为必填" };
         if (!nature) return { error: "填写了任务相关列时，任务性质须为「分派」或「自建」" };
+        if (!kind) return { error: "填写了任务相关列时，任务类型须为「计划描述」或「完成情况描述」" };
+        if (!taskPlanStart) return { error: "填写了任务相关列时，任务计划开始时间为必填" };
         if (!planEnd) return { error: "填写了任务相关列时，任务计划完成时间为必填" };
-        if (cellStr(taskLeadRaw) && !taskLead.ids.length) {
-          return { error: "任务牵头人未匹配到系统人员" };
-        }
+        if (!cellStr(taskLeadRaw)) return { error: "填写了任务相关列时，任务牵头人为必填" };
+        if (!taskLead.ids.length) return { error: "任务牵头人未匹配到系统人员" };
         if (taskLead.unknown.length) warnings.push("未识别任务牵头：" + taskLead.unknown.join("、"));
         if (taskCollab.unknown.length) warnings.push("未识别任务协同：" + taskCollab.unknown.join("、"));
-        var taskLeadIds = taskLead.ids.length ? taskLead.ids.slice() : leadIds.slice();
+        var taskLeadIds = taskLead.ids.slice();
         var taskCollabIds = taskCollab.ids.length ? taskCollab.ids.slice() : [];
         var taskOverlap = taskCollabIds.filter(function (id) { return taskLeadIds.indexOf(id) >= 0; });
         if (taskOverlap.length) return { error: "任务协同人不能与任务牵头人重叠" };
@@ -1592,11 +1606,11 @@
           matter: matter,
           progressDesc: progressDesc,
           planEnd: planEnd,
-          planStart: taskPlanStart || planEnd || "",
+          planStart: taskPlanStart,
           deliverable: deliverable,
           createdBy: actor && actor.id,
           nature: nature,
-          kind: "plan",
+          kind: kind,
           leadIds: taskLeadIds,
           collabIds: taskCollabIds
         };
@@ -1607,12 +1621,12 @@
         payload: {
           category: category,
           name: name,
-          systemName: sys.name,
-          systemShort: sys.short,
+          systemName: sys.name || "",
+          systemShort: sys.short || "",
           leadIds: leadIds,
           collabIds: collab.ids,
-          planStart: parseDateCell(rowGet(row, ["项目计划开始时间"])),
-          planEnd: parseDateCell(rowGet(row, ["项目计划完成时间"])),
+          planStart: projectPlanStart,
+          planEnd: projectPlanEnd,
           projectDesc: cellStr(rowGet(row, ["项目描述"])),
           projectRisk: cellStr(rowGet(row, ["项目风险"])),
           sysDept: dept.text || deptRaw,
@@ -1671,7 +1685,7 @@
         throw new Error("[" + overlapMsgs.join("，") + "]");
       }
       if (!payloads.length) {
-        throw new Error("没有可导入的有效行（必填：项目类别、系统名称、项目名称；未知系统须填系统简称）");
+        throw new Error("没有可导入的有效行（必填：项目类别、项目名称、项目牵头人、项目计划开始/完成时间；填写任务时须含任务类型等任务必填项）");
       }
       var result = PMLOG.Store.importProjects(payloads, me) || {};
       return {
@@ -1817,15 +1831,16 @@
       var guide = wb.addWorksheet("填写说明");
       guide.getColumn(1).width = 100;
       [
-        "PMLog 上传模板使用说明",
+        "PMLog 导入模板使用说明",
         "",
-        "数据填写请在「导入数据」工作表：列顺序为任务 → 项目 → 系统，同一行填写一组关联信息。",
-        "1. 勿改表头；带 * 为必填（填写了任务相关列时，任务性质等任务字段亦必填）。",
-        "2. 日期请按 年-月-日（YYYY-MM-DD），如 2026-12-31。",
-        "3. 牵头人为单选；协同人可多选，多人用顿号「、」分隔。",
-        "4. 任务性质仅可选：分派 / 自建；任务类型仅可选：计划描述 / 完成情况描述。",
-        "5. 系统名称/简称可从名单选择；新系统请先在网站「新增系统」维护后再导入，或按名单外手填并保证简称一致。",
-        "6. 系统管理部门为单选下拉；对接人/供应商可按系统反显字段手填。"
+        "数据填写请在「导入数据」工作表：列顺序为项目 → 任务 → 系统，同一行填写一组关联信息。",
+        "1. 勿改表头；带 * 为必填。系统信息类列为非必填；填写了任务相关列时，任务性质/类型等任务字段亦必填。",
+        "2. 同一事项若同时有计划描述与完成情况描述，请分两行填写，任务类型分别选「计划描述」「完成情况描述」，事项/功能保持一致。",
+        "3. 日期请按 年-月-日（YYYY-MM-DD），如 2026-12-31。",
+        "4. 牵头人为单选；协同人可多选，多人用顿号「、」分隔。",
+        "5. 任务性质仅可选：分派 / 自建；任务类型仅可选：计划描述 / 完成情况描述。",
+        "6. 系统名称/简称可从名单选择；新系统请先在网站「新增系统」维护后再导入，或按名单外手填并保证简称一致。",
+        "7. 系统管理部门为单选下拉；对接人/供应商可按系统反显字段手填。"
       ].forEach(function (t, i) {
         var cell = guide.getCell(i + 1, 1);
         cell.value = t;
@@ -1914,20 +1929,19 @@
         }
       }
 
-      // 单表：任务 → 项目 → 系统
+      // 单表：项目 → 任务 → 系统（系统类非必填）
       var headers = [
-        "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
-        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间",
         "项目类别", "项目名称", "项目牵头人", "项目协同人",
         "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险",
+        "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
+        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间",
         "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
       ];
       var requiredMap = {
-        "任务事项/功能": true, "任务性质": true, "任务类型": true, "任务牵头人": true,
-        "任务完成/计划描述": true, "任务计划开始时间": true, "任务计划完成时间": true,
         "项目类别": true, "项目名称": true, "项目牵头人": true,
         "项目计划开始时间": true, "项目计划完成时间": true,
-        "系统名称": true, "系统简称": true
+        "任务事项/功能": true, "任务性质": true, "任务类型": true, "任务牵头人": true,
+        "任务完成/计划描述": true, "任务计划开始时间": true, "任务计划完成时间": true
       };
       var dataSheet = wb.addWorksheet("导入数据");
       styleHeader(dataSheet, headers, requiredMap);
@@ -2032,7 +2046,7 @@
           var url = URL.createObjectURL(blob);
           var a = document.createElement("a");
           a.href = url;
-          a.download = "PMLog上传模板.xlsx";
+          a.download = "PMLog导入模板.xlsx";
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -2041,7 +2055,7 @@
           // 回退：静态模板
           var a = document.createElement("a");
           a.href = "/PMLog上传模板.xlsx";
-          a.download = "PMLog上传模板.xlsx";
+          a.download = "PMLog导入模板.xlsx";
           document.body.appendChild(a);
           a.click();
           a.remove();

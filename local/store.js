@@ -922,7 +922,7 @@ window.PMLOG = window.PMLOG || {};
         }
         if (initialTask && (initialTask.matter || initialTask.progressDesc)) {
           try {
-            self.addSubtaskAndArchive(p.id, Object.assign({
+            self.upsertImportedTask(p.id, Object.assign({
               createdBy: payload.createdBy || (actor && actor.id) || null
             }, initialTask), { skipSave: true });
             tasksAdded += 1;
@@ -954,6 +954,141 @@ window.PMLOG = window.PMLOG || {};
 
     addTask: function (projectId, task) {
       return this.addSubtaskAndArchive(projectId, task);
+    },
+
+    /** 按 pairId 找计划/完成情况一对任务 */
+    findTaskPair: function (project, pairId) {
+      var plan = null;
+      var done = null;
+      if (!pairId) return { plan: null, done: null };
+      ((project && project.tasks) || []).forEach(function (x) {
+        if (!x || x.pairId !== pairId) return;
+        if (x.kind === "done") done = x;
+        else plan = x;
+      });
+      return { plan: plan, done: done };
+    },
+
+    /**
+     * 导入任务：按「事项/功能」配对。
+     * 任务类型=计划描述 → 写入/新建计划侧；=完成情况描述 → 写入同事项的完成情况侧。
+     */
+    upsertImportedTask: function (projectId, task, opts) {
+      opts = opts || {};
+      var p = this.byId(projectId);
+      if (!p) throw new Error("项目不存在");
+      var matter = String((task && task.matter) || "").trim();
+      var desc = String((task && task.progressDesc) || "").trim();
+      if (!matter) throw new Error("请填写事项/功能");
+      var kind = (task && task.kind) === "done" ? "done" : "plan";
+      var self = this;
+
+      function syncSharedFields(target) {
+        if (!target) return;
+        if (task.deliverable != null && String(task.deliverable).trim()) target.deliverable = task.deliverable;
+        if (task.planEnd) target.planEnd = task.planEnd;
+        if (task.planStart || task.startDate) {
+          var ps = String(task.planStart || task.startDate || "").trim();
+          if (ps) {
+            target.planStart = ps;
+            target.startDate = ps;
+          }
+        }
+        if (task.nature === "assign" || task.nature === "self") target.nature = task.nature;
+        if (Array.isArray(task.leadIds) && task.leadIds.length) target.leadIds = task.leadIds.slice();
+        if (Array.isArray(task.collabIds)) target.collabIds = task.collabIds.slice();
+      }
+
+      function findOpenPairByMatter() {
+        var pairs = {};
+        var order = [];
+        (p.tasks || []).forEach(function (x) {
+          if (!x || !x.pairId) return;
+          if (String(x.matter || "").trim() !== matter) return;
+          if (!pairs[x.pairId]) {
+            pairs[x.pairId] = true;
+            order.push(x.pairId);
+          }
+        });
+        for (var i = order.length - 1; i >= 0; i--) {
+          var pair = self.findTaskPair(p, order[i]);
+          if (!pair.plan && !pair.done) continue;
+          if (kind === "plan") {
+            if (pair.plan && !String(pair.plan.progressDesc || "").trim()) return pair;
+          } else if (pair.done && !String(pair.done.progressDesc || "").trim()) {
+            return pair;
+          }
+        }
+        // 完成情况：若已有同事项计划侧，优先挂到最近一对
+        if (kind === "done") {
+          for (var j = order.length - 1; j >= 0; j--) {
+            var pair2 = self.findTaskPair(p, order[j]);
+            if (pair2.plan) return pair2;
+          }
+        }
+        return null;
+      }
+
+      var hit = findOpenPairByMatter();
+      if (kind === "plan") {
+        if (hit && hit.plan) {
+          hit.plan.progressDesc = desc;
+          syncSharedFields(hit.plan);
+          syncSharedFields(hit.done);
+          if (hit.done) {
+            hit.done.matter = matter;
+            if (hit.plan.leadIds) hit.done.leadIds = hit.plan.leadIds.slice();
+            if (hit.plan.collabIds) hit.done.collabIds = hit.plan.collabIds.slice();
+            hit.done.planEnd = hit.plan.planEnd;
+            hit.done.planStart = hit.plan.planStart;
+            hit.done.startDate = hit.plan.startDate;
+            hit.done.deliverable = hit.plan.deliverable;
+            hit.done.nature = hit.plan.nature;
+          }
+          touchProject(p);
+          if (!opts.skipSave) this.save();
+          return hit.plan;
+        }
+        return this.addSubtaskAndArchive(projectId, Object.assign({}, task, {
+          progressDesc: desc,
+          kind: "plan"
+        }), opts);
+      }
+
+      // kind === done
+      if (hit && hit.done) {
+        hit.done.progressDesc = desc;
+        hit.done.matter = matter;
+        syncSharedFields(hit.done);
+        if (hit.plan) {
+          syncSharedFields(hit.plan);
+          hit.plan.matter = matter;
+          if (hit.done.leadIds) hit.plan.leadIds = hit.done.leadIds.slice();
+          if (hit.done.collabIds) hit.plan.collabIds = hit.done.collabIds.slice();
+          hit.plan.planEnd = hit.done.planEnd;
+          hit.plan.planStart = hit.done.planStart;
+          hit.plan.startDate = hit.done.startDate;
+          hit.plan.deliverable = hit.done.deliverable;
+          hit.plan.nature = hit.done.nature;
+        }
+        touchProject(p);
+        if (!opts.skipSave) this.save();
+        return hit.done;
+      }
+
+      var planRow = this.addSubtaskAndArchive(projectId, Object.assign({}, task, {
+        progressDesc: "",
+        kind: "plan"
+      }), opts);
+      var twin = this.findTaskPair(p, planRow.pairId).done;
+      if (twin) {
+        twin.progressDesc = desc;
+        syncSharedFields(twin);
+        syncSharedFields(planRow);
+        touchProject(p);
+        if (!opts.skipSave) this.save();
+      }
+      return twin || planRow;
     },
 
     /**
