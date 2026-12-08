@@ -1712,6 +1712,90 @@
         document.head.appendChild(s);
       });
     }
+    var EXCEL_FONT_NAME = "微软雅黑";
+    var EXCEL_FONT_SIZE = 9;
+    function excelCellText(value) {
+      if (value == null) return "";
+      if (typeof value === "object") {
+        if (value.text != null) return String(value.text);
+        if (value.result != null) return String(value.result);
+        if (value.richText && value.richText.length) {
+          return value.richText.map(function (p) { return p && p.text != null ? String(p.text) : ""; }).join("");
+        }
+        if (value instanceof Date) {
+          return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" + pad(value.getDate());
+        }
+      }
+      return String(value);
+    }
+    function excelTextWidth(text) {
+      var s = excelCellText(text);
+      var w = 0;
+      for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2 : 1;
+      return w;
+    }
+    function excelFont(opts) {
+      opts = opts || {};
+      var font = { name: EXCEL_FONT_NAME, size: EXCEL_FONT_SIZE };
+      if (opts.bold) font.bold = true;
+      if (opts.color) font.color = opts.color;
+      return font;
+    }
+    /** 表头居中加粗 + 全表微软雅黑 9 号 + 列宽/行高按内容自适应 */
+    function styleExcelDataSheet(sheet, opts) {
+      opts = opts || {};
+      var headerRow = opts.headerRow == null ? 1 : opts.headerRow;
+      var keepHeaderFill = !!opts.keepHeaderFill;
+      var maxCol = Math.max(1, Number(sheet.columnCount) || 1);
+      var colMax = [];
+      for (var c = 1; c <= maxCol; c++) colMax[c] = 6;
+      sheet.eachRow({ includeEmpty: false }, function (row, rowNumber) {
+        var isHeader = rowNumber === headerRow;
+        row.eachCell({ includeEmpty: true }, function (cell, colNumber) {
+          var text = excelCellText(cell.value);
+          var tw = excelTextWidth(text);
+          if (tw > (colMax[colNumber] || 0)) colMax[colNumber] = tw;
+          if (isHeader) {
+            var headerFont = excelFont({ bold: true });
+            if (keepHeaderFill || (cell.font && cell.font.color)) {
+              headerFont.color = (cell.font && cell.font.color) || { argb: "FFFFFFFF" };
+            }
+            cell.font = headerFont;
+            cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+          } else {
+            cell.font = excelFont();
+            cell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+          }
+        });
+      });
+      for (var c2 = 1; c2 <= maxCol; c2++) {
+        sheet.getColumn(c2).width = Math.min(48, Math.max(8, (colMax[c2] || 8) + 2));
+      }
+      sheet.eachRow({ includeEmpty: false }, function (row, rowNumber) {
+        var isHeader = rowNumber === headerRow;
+        var maxLines = 1;
+        row.eachCell({ includeEmpty: true }, function (cell, colNumber) {
+          var text = excelCellText(cell.value);
+          var colW = Number(sheet.getColumn(colNumber).width) || 10;
+          var tw = excelTextWidth(text);
+          var byWidth = Math.max(1, Math.ceil(tw / Math.max(colW, 1)));
+          var byNl = (String(text).match(/\n/g) || []).length + 1;
+          var lines = Math.max(byWidth, byNl);
+          if (lines > maxLines) maxLines = lines;
+        });
+        row.height = Math.min(120, Math.max(isHeader ? 18 : 15, maxLines * 14));
+      });
+      if (opts.freezeHeader !== false) sheet.views = [{ state: "frozen", ySplit: headerRow }];
+    }
+    function applyExcelBodyFont(sheet, startRow, endRow, colCount) {
+      for (var r = startRow; r <= endRow; r++) {
+        for (var c = 1; c <= colCount; c++) {
+          var cell = sheet.getCell(r, c);
+          cell.font = excelFont();
+          cell.alignment = { vertical: "middle", wrapText: true };
+        }
+      }
+    }
     function listFormula(sheetName, count) {
       // Excel 中文/特殊表名须加引号，否则下拉名单引用失败
       var n = Math.max(1, Number(count) || 1);
@@ -1778,16 +1862,14 @@
           var cell = sheet.getCell(1, i + 1);
           var isReq = !!requiredMap[h];
           cell.value = isReq ? h + "*" : h;
-          cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+          cell.font = excelFont({ bold: true, color: { argb: "FFFFFFFF" } });
           cell.fill = {
             type: "pattern",
             pattern: "solid",
             fgColor: { argb: isReq ? "FFB45309" : "FF0B6E71" }
           };
-          sheet.getColumn(i + 1).width = Math.min(28, Math.max(12, String(h).length + 4));
+          cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
         });
-        sheet.getRow(1).height = 28;
-        sheet.views = [{ state: "frozen", ySplit: 1 }];
       }
       function applyList(sheet, col, formula, opts) {
         if (!col) return;
@@ -1886,11 +1968,8 @@
         promptTitle: "系统供应商",
         prompt: "可按系统反显手填，或从名单选择。"
       });
-      dataSheet.getColumn(col["任务完成/计划描述"]).width = 28;
-      dataSheet.getColumn(col["任务协同人"]).width = 22;
-      dataSheet.getColumn(col["项目描述"]).width = 28;
-      dataSheet.getColumn(col["项目风险"]).width = 28;
-      dataSheet.getColumn(col["系统名称"]).width = 36;
+      applyExcelBodyFont(dataSheet, 2, 81, headers.length);
+      styleExcelDataSheet(dataSheet, { headerRow: 1, keepHeaderFill: true });
       return wb;
     }
 
@@ -2938,11 +3017,29 @@
       return listedProjects();
     }
     function downloadSheet(rows, sheetName, fileName) {
-      ensureXlsx().then(function () {
-        var ws = XLSX.utils.aoa_to_sheet(rows);
-        var wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, sheetName);
-        XLSX.writeFile(wb, fileName);
+      ensureExcelJs().then(function () {
+        var wb = new ExcelJS.Workbook();
+        wb.creator = "PMLog";
+        var sheet = wb.addWorksheet(sheetName || "Sheet1");
+        (rows || []).forEach(function (row, rIdx) {
+          (row || []).forEach(function (val, cIdx) {
+            sheet.getCell(rIdx + 1, cIdx + 1).value = val == null ? "" : val;
+          });
+        });
+        styleExcelDataSheet(sheet, { headerRow: 1 });
+        return wb.xlsx.writeBuffer();
+      }).then(function (buf) {
+        var blob = new Blob([buf], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = fileName || "export.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
       }).catch(function (err) {
         alert((err && err.message) || "Excel 组件未加载，请检查网络后刷新");
       });
