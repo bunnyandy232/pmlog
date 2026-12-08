@@ -1103,20 +1103,32 @@ body.is-employee .req-emp { display: inline; }
   color: var(--rose);
   font-weight: 650;
 }
+.ns-project-row {
+  grid-column: span 2;
+  max-width: 420px;
+}
 .ns-project-pick {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
+  width: 100%;
+  max-width: 380px;
 }
 .ns-project-pick .ms-select {
-  flex: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 280px;
   min-width: 0;
 }
 .ns-project-pick .btn {
   flex: 0 0 auto;
   white-space: nowrap;
   margin-top: 0;
+}
+.new-system-form .ns-sys-func {
+  min-height: 132px;
+  resize: vertical;
 }
 .new-system-form {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1133,7 +1145,9 @@ body.is-employee .req-emp { display: inline; }
 }
 @media (max-width: 720px) {
   .new-system-form { grid-template-columns: 1fr; }
-  .ns-project-pick { flex-direction: column; }
+  .ns-project-row { grid-column: 1 / -1; max-width: none; }
+  .ns-project-pick { flex-direction: column; max-width: none; }
+  .ns-project-pick .ms-select { max-width: none; }
 }
 @media (max-width: 1400px) {
   .info-grid-proj, .info-grid-sys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
