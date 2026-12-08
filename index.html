@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208k" />
+  <link rel="stylesheet" href="app.css?v=20261208l" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -242,6 +242,13 @@
           <div class="kpi-board">
             <div class="kpi-block">
               <div class="kpi-head">
+                <span class="kpi-label">任务数量</span>
+                <strong class="kpi-num" id="kpi-tasks">0</strong>
+              </div>
+              <div class="cat-stats" id="kpi-tasks-by-cat"></div>
+            </div>
+            <div class="kpi-block">
+              <div class="kpi-head">
                 <span class="kpi-label">项目数量</span>
                 <strong class="kpi-num" id="kpi-projects">0</strong>
               </div>
@@ -249,10 +256,10 @@
             </div>
             <div class="kpi-block">
               <div class="kpi-head">
-                <span class="kpi-label">任务数量</span>
-                <strong class="kpi-num" id="kpi-tasks">0</strong>
+                <span class="kpi-label">系统数量</span>
+                <strong class="kpi-num" id="kpi-systems">0</strong>
               </div>
-              <div class="cat-stats" id="kpi-tasks-by-cat"></div>
+              <div class="cat-stats" id="kpi-systems-by-cat"></div>
             </div>
             <div class="kpi-block kpi-team">
               <div class="kpi-head">
@@ -612,14 +619,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208k" defer></script>
-  <script src="supabase-client.js?v=20261208k" defer></script>
-  <script src="data.js?v=20261208k" defer></script>
-  <script src="admin-users.js?v=20261208k" defer></script>
-  <script src="admin-api.js?v=20261208k" defer></script>
-  <script src="auth.js?v=20261208k" defer></script>
-  <script src="store.js?v=20261208k" defer></script>
-  <script src="audit.js?v=20261208k" defer></script>
-  <script src="app.js?v=20261208k" defer></script>
+  <script src="config.js?v=20261208l" defer></script>
+  <script src="supabase-client.js?v=20261208l" defer></script>
+  <script src="data.js?v=20261208l" defer></script>
+  <script src="admin-users.js?v=20261208l" defer></script>
+  <script src="admin-api.js?v=20261208l" defer></script>
+  <script src="auth.js?v=20261208l" defer></script>
+  <script src="store.js?v=20261208l" defer></script>
+  <script src="audit.js?v=20261208l" defer></script>
+  <script src="app.js?v=20261208l" defer></script>
 </body>
 </html>

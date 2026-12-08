@@ -864,8 +864,11 @@
         byCat[p.category].p += 1;
         byCat[p.category].t += visiblePlanTasksOnProject(p).length;
       });
+      var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
       document.getElementById("kpi-projects").textContent = String(list.length);
       document.getElementById("kpi-tasks").textContent = String(list.reduce(function (s, p) { return s + visiblePlanTasksOnProject(p).length; }, 0));
+      var kpiSystems = document.getElementById("kpi-systems");
+      if (kpiSystems) kpiSystems.textContent = String(systems.length);
       // 团队成员 = 各条线筛选名单人数合计（不含管理员兼职）
       document.getElementById("kpi-team").textContent = String(rosterLineCounts().total);
       function catHtml(key) {
@@ -876,6 +879,23 @@
       }
       document.getElementById("kpi-projects-by-cat").innerHTML = catHtml("p");
       document.getElementById("kpi-tasks-by-cat").innerHTML = catHtml("t");
+      var kpiSystemsByCat = document.getElementById("kpi-systems-by-cat");
+      if (kpiSystemsByCat) {
+        // 与项目/任务块同款：按项目类别统计「当前筛选项目所关联的不重复系统」
+        var sysByCat = {};
+        PMLOG.CATEGORIES.forEach(function (c) { sysByCat[c] = {}; });
+        list.forEach(function (p) {
+          var cat = p.category || "";
+          var sn = String(p.systemName || "").trim();
+          if (!sn) return;
+          if (!sysByCat[cat]) sysByCat[cat] = {};
+          sysByCat[cat][sn] = true;
+        });
+        kpiSystemsByCat.innerHTML = PMLOG.CATEGORIES.map(function (c) {
+          var n = Object.keys(sysByCat[c] || {}).length;
+          return "<div class=\"row\"><span>" + escapeHtml(c) + "</span><span>" + n + "</span></div>";
+        }).join("");
+      }
     }
 
     /** 首页展示：取子任务中最早的计划完成时间（无则 —） */

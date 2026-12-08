@@ -438,8 +438,9 @@ a.brand-inline:visited span {
 .roster-chip.locked { cursor: default; opacity: .9; }
 
 /* KPI 突出 */
-.kpi-board { display: grid; grid-template-columns: 1.15fr 1.15fr .7fr; gap: 10px; }
-@media (max-width: 900px) { .kpi-board { grid-template-columns: 1fr; } }
+.kpi-board { display: grid; grid-template-columns: 1.1fr 1.1fr 1.1fr .7fr; gap: 10px; }
+@media (max-width: 1100px) { .kpi-board { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .kpi-board { grid-template-columns: 1fr; } }
 .kpi-block {
   border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px;
   background: var(--panel);
