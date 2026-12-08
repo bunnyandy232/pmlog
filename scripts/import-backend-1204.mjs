@@ -153,18 +153,11 @@ function systemFromBackendRow(o) {
     deptContact: cellText(o["管理部门对接人"]),
     sysFuncDesc: cellText(o["系统功能描述"]),
     sysGoLive: normDate(o["系统上线日期"]),
-    authorizedUsers: cellText(o["授权用户数"]),
-    annualOpsCost: cellText(o["年运维费用"]),
-    sysImportance: cellText(o["系统重要性"]),
-    buildMode: cellText(o["建设方式"]),
     projectManager: cellText(o["项目经理"]),
     opsOwner: cellText(o["运维人员"]),
     sysStatus: cellText(o["系统状态"]),
-    systemNature: cellText(o["系统性质"]),
     vendor: cellText(o["系统供应商"]),
-    opsOrgName: cellText(o["运维单位"]),
-    dataSizeGb: normSizeGb(o["数据存储量大小（GB）"]),
-    dbBrand: cellText(o["数据库品牌"])
+    opsOrgName: cellText(o["运维单位"])
   };
 }
 

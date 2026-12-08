@@ -1130,18 +1130,11 @@
       if (hit.deptContact) setVal("ns-dept-contact", hit.deptContact);
       if (hit.sysFuncDesc) setVal("ns-sys-func", hit.sysFuncDesc);
       if (hit.sysGoLive) setVal("ns-sys-golive", hit.sysGoLive);
-      if (hit.authorizedUsers) setVal("ns-auth-users", hit.authorizedUsers);
-      if (hit.annualOpsCost) setVal("ns-annual-ops", hit.annualOpsCost);
-      if (hit.sysImportance) fillOptionSelect(document.getElementById("ns-sys-importance"), PMLOG.SYS_IMPORTANCE || [], hit.sysImportance, "请选择");
-      if (hit.buildMode) fillOptionSelect(document.getElementById("ns-build-mode"), PMLOG.BUILD_MODES || [], hit.buildMode, "请选择");
       if (hit.projectManager) setVal("ns-pm", hit.projectManager);
       if (hit.opsOwner) setVal("ns-ops-owner", hit.opsOwner);
       if (hit.sysStatus) fillOptionSelect(document.getElementById("ns-sys-status"), PMLOG.SYS_STATUSES || [], hit.sysStatus, "请选择");
-      if (hit.systemNature) fillOptionSelect(document.getElementById("ns-sys-nature"), PMLOG.SYSTEM_NATURES || [], hit.systemNature, "请选择");
       if (hit.vendor) renderVendorSelect(document.getElementById("ns-vendor"), hit.vendor);
       if (hit.opsOrgName) setVal("ns-ops-org", hit.opsOrgName);
-      if (hit.dataSizeGb) setVal("ns-data-size", hit.dataSizeGb);
-      if (hit.dbBrand) setVal("ns-db-brand", hit.dbBrand);
     }
     function readSystemExtraFromNewSystemForm() {
       return {
@@ -1149,18 +1142,11 @@
         deptContact: (document.getElementById("ns-dept-contact") || {}).value || "",
         sysFuncDesc: (document.getElementById("ns-sys-func") || {}).value || "",
         sysGoLive: (document.getElementById("ns-sys-golive") || {}).value || "",
-        authorizedUsers: (document.getElementById("ns-auth-users") || {}).value || "",
-        annualOpsCost: (document.getElementById("ns-annual-ops") || {}).value || "",
-        sysImportance: (document.getElementById("ns-sys-importance") || {}).value || "",
-        buildMode: (document.getElementById("ns-build-mode") || {}).value || "",
         projectManager: (document.getElementById("ns-pm") || {}).value || "",
         opsOwner: (document.getElementById("ns-ops-owner") || {}).value || "",
         sysStatus: (document.getElementById("ns-sys-status") || {}).value || "",
-        systemNature: (document.getElementById("ns-sys-nature") || {}).value || "",
         vendor: readMultiSelect(document.getElementById("ns-vendor")),
-        opsOrgName: (document.getElementById("ns-ops-org") || {}).value || "",
-        dataSizeGb: (document.getElementById("ns-data-size") || {}).value || "",
-        dbBrand: (document.getElementById("ns-db-brand") || {}).value || ""
+        opsOrgName: (document.getElementById("ns-ops-org") || {}).value || ""
       };
     }
     function showNewSystem() {
@@ -1186,10 +1172,7 @@
         clearTitle: "清空部门"
       });
       renderVendorSelect(document.getElementById("ns-vendor"), "");
-      fillOptionSelect(document.getElementById("ns-sys-importance"), PMLOG.SYS_IMPORTANCE || [], "", "请选择");
-      fillOptionSelect(document.getElementById("ns-build-mode"), PMLOG.BUILD_MODES || [], "", "请选择");
       fillOptionSelect(document.getElementById("ns-sys-status"), PMLOG.SYS_STATUSES || [], "", "请选择");
-      fillOptionSelect(document.getElementById("ns-sys-nature"), PMLOG.SYSTEM_NATURES || [], "", "请选择");
       hideAllViews();
       viewNewSystem.classList.remove("hidden");
       scrollPageTop();
@@ -1304,18 +1287,11 @@
       if (hit.deptContact) setVal("d-dept-contact", hit.deptContact);
       if (hit.sysFuncDesc) setVal("d-sys-func", hit.sysFuncDesc);
       if (hit.sysGoLive) setVal("d-sys-golive", hit.sysGoLive);
-      if (hit.authorizedUsers) setVal("d-auth-users", hit.authorizedUsers);
-      if (hit.annualOpsCost) setVal("d-annual-ops", hit.annualOpsCost);
-      if (hit.sysImportance) fillOptionSelect(document.getElementById("d-sys-importance"), PMLOG.SYS_IMPORTANCE || [], hit.sysImportance, "请选择");
-      if (hit.buildMode) fillOptionSelect(document.getElementById("d-build-mode"), PMLOG.BUILD_MODES || [], hit.buildMode, "请选择");
       if (hit.projectManager) setVal("d-pm", hit.projectManager);
       if (hit.opsOwner) setVal("d-ops-owner", hit.opsOwner);
       if (hit.sysStatus) fillOptionSelect(document.getElementById("d-sys-status"), PMLOG.SYS_STATUSES || [], hit.sysStatus, "请选择");
-      if (hit.systemNature) fillOptionSelect(document.getElementById("d-sys-nature"), PMLOG.SYSTEM_NATURES || [], hit.systemNature, "请选择");
       if (hit.vendor) renderVendorSelect(document.getElementById("d-vendor"), hit.vendor);
       if (hit.opsOrgName) setVal("d-ops-org", hit.opsOrgName);
-      if (hit.dataSizeGb) setVal("d-data-size", hit.dataSizeGb);
-      if (hit.dbBrand) setVal("d-db-brand", hit.dbBrand);
     }
     function readSystemExtraFromBasicForm() {
       return {
@@ -1323,18 +1299,11 @@
         deptContact: (document.getElementById("d-dept-contact") || {}).value || "",
         sysFuncDesc: (document.getElementById("d-sys-func") || {}).value || "",
         sysGoLive: (document.getElementById("d-sys-golive") || {}).value || "",
-        authorizedUsers: (document.getElementById("d-auth-users") || {}).value || "",
-        annualOpsCost: (document.getElementById("d-annual-ops") || {}).value || "",
-        sysImportance: (document.getElementById("d-sys-importance") || {}).value || "",
-        buildMode: (document.getElementById("d-build-mode") || {}).value || "",
         projectManager: (document.getElementById("d-pm") || {}).value || "",
         opsOwner: (document.getElementById("d-ops-owner") || {}).value || "",
         sysStatus: (document.getElementById("d-sys-status") || {}).value || "",
-        systemNature: (document.getElementById("d-sys-nature") || {}).value || "",
         vendor: readMultiSelect(document.getElementById("d-vendor")),
-        opsOrgName: (document.getElementById("d-ops-org") || {}).value || "",
-        dataSizeGb: (document.getElementById("d-data-size") || {}).value || "",
-        dbBrand: (document.getElementById("d-db-brand") || {}).value || ""
+        opsOrgName: (document.getElementById("d-ops-org") || {}).value || ""
       };
     }
     function renderSystemSelect(el, selected, shortId, shortReadonly) {
@@ -2129,16 +2098,16 @@
             sysFuncDesc: String(sysExtra.sysFuncDesc || "").trim(),
             funcDesc: String(sysExtra.sysFuncDesc || "").trim(),
             sysGoLive: sysExtra.sysGoLive,
-            authorizedUsers: String(sysExtra.authorizedUsers || "").trim(),
-            annualOpsCost: String(sysExtra.annualOpsCost || "").trim(),
-            sysImportance: sysExtra.sysImportance,
-            buildMode: sysExtra.buildMode,
             projectManager: String(sysExtra.projectManager || "").trim(),
             sysStatus: sysExtra.sysStatus,
-            systemNature: sysExtra.systemNature,
             opsOrgName: String(sysExtra.opsOrgName || "").trim(),
-            dataSizeGb: String(sysExtra.dataSizeGb || "").trim(),
-            dbBrand: String(sysExtra.dbBrand || "").trim()
+            authorizedUsers: "",
+            annualOpsCost: "",
+            sysImportance: "",
+            buildMode: "",
+            systemNature: "",
+            dataSizeGb: "",
+            dbBrand: ""
           });
           auditOp("新增系统「" + systemName + "」并关联项目「" + (p.name || "") + "」");
           if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
@@ -2258,18 +2227,11 @@
       setText("v-dept-contact", p.deptContact || p.reqContact);
       setText("v-sys-func", p.sysFuncDesc || p.funcDesc);
       setText("v-sys-golive", p.sysGoLive ? monthToCn(p.sysGoLive) : "");
-      setText("v-auth-users", p.authorizedUsers);
-      setText("v-annual-ops", p.annualOpsCost);
-      setText("v-sys-importance", p.sysImportance);
-      setText("v-build-mode", p.buildMode);
       setText("v-pm", p.projectManager);
       setText("v-ops-owner", p.opsOwner);
       setText("v-sys-status", p.sysStatus);
-      setText("v-sys-nature", p.systemNature);
       setText("v-vendor", p.vendor);
       setText("v-ops-org", p.opsOrgName);
-      setText("v-data-size", p.dataSizeGb);
-      setText("v-db-brand", p.dbBrand);
     }
     function fillBasicForm(p) {
       fillCategorySelect(document.getElementById("d-category"), p.category);
@@ -2294,16 +2256,9 @@
       setVal("d-dept-contact", p.deptContact || p.reqContact);
       setVal("d-sys-func", p.sysFuncDesc || p.funcDesc);
       setVal("d-sys-golive", p.sysGoLive);
-      setVal("d-auth-users", p.authorizedUsers);
-      setVal("d-annual-ops", p.annualOpsCost);
-      fillOptionSelect(document.getElementById("d-sys-importance"), PMLOG.SYS_IMPORTANCE || [], p.sysImportance || "", "请选择");
-      fillOptionSelect(document.getElementById("d-build-mode"), PMLOG.BUILD_MODES || [], p.buildMode || "", "请选择");
       fillOptionSelect(document.getElementById("d-sys-status"), PMLOG.SYS_STATUSES || [], p.sysStatus || "", "请选择");
-      fillOptionSelect(document.getElementById("d-sys-nature"), PMLOG.SYSTEM_NATURES || [], p.systemNature || "", "请选择");
       setVal("d-pm", p.projectManager);
       setVal("d-ops-org", p.opsOrgName);
-      setVal("d-data-size", p.dataSizeGb);
-      setVal("d-db-brand", p.dbBrand);
       renderPeopleSelect(document.getElementById("d-leads"), p.leadIds || []);
       renderPeopleSelect(document.getElementById("d-collabs"), p.collabIds || []);
       syncSystemMirrors();
@@ -2653,16 +2608,16 @@
         sysFuncDesc: sysExtra.sysFuncDesc.trim(),
         funcDesc: sysExtra.sysFuncDesc.trim(),
         sysGoLive: sysExtra.sysGoLive,
-        authorizedUsers: String(sysExtra.authorizedUsers || "").trim(),
-        annualOpsCost: String(sysExtra.annualOpsCost || "").trim(),
-        sysImportance: sysExtra.sysImportance,
-        buildMode: sysExtra.buildMode,
         projectManager: sysExtra.projectManager.trim(),
         sysStatus: sysExtra.sysStatus,
-        systemNature: sysExtra.systemNature,
         opsOrgName: sysExtra.opsOrgName.trim(),
-        dataSizeGb: sysExtra.dataSizeGb.trim(),
-        dbBrand: sysExtra.dbBrand.trim()
+        authorizedUsers: "",
+        annualOpsCost: "",
+        sysImportance: "",
+        buildMode: "",
+        systemNature: "",
+        dataSizeGb: "",
+        dbBrand: ""
       });
       basicEditMode = false;
       auditOp("编辑项目基础信息「" + name + "」");
@@ -3050,9 +3005,8 @@
     function buildSystemExportRows(list) {
       var rows = [[
         "所属项目", "系统名称", "系统简称", "系统管理部门", "管理部门对接人",
-        "系统功能描述", "系统上线日期", "授权用户数", "年运维费用", "系统重要性",
-        "建设方式", "项目经理", "运维人员", "系统状态", "系统性质",
-        "系统供应商", "运维单位", "数据存储量大小（GB）", "数据库品牌"
+        "系统功能描述", "系统上线日期", "项目经理", "运维人员", "系统状态",
+        "系统供应商", "运维单位"
       ]];
       var seen = {};
       (list || []).forEach(function (p) {
@@ -3070,18 +3024,11 @@
           p.deptContact || p.reqContact || hit.deptContact || "",
           p.sysFuncDesc || p.funcDesc || hit.sysFuncDesc || "",
           p.sysGoLive || hit.sysGoLive || "",
-          p.authorizedUsers || hit.authorizedUsers || "",
-          p.annualOpsCost || hit.annualOpsCost || "",
-          p.sysImportance || hit.sysImportance || "",
-          p.buildMode || hit.buildMode || "",
           p.projectManager || hit.projectManager || "",
           p.opsOwner || hit.opsOwner || "",
           p.sysStatus || hit.sysStatus || "",
-          p.systemNature || hit.systemNature || "",
           p.vendor || hit.vendor || "",
-          p.opsOrgName || hit.opsOrgName || "",
-          p.dataSizeGb || hit.dataSizeGb || "",
-          p.dbBrand || hit.dbBrand || ""
+          p.opsOrgName || hit.opsOrgName || ""
         ]);
       });
       var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || [];
@@ -3099,18 +3046,11 @@
           s.deptContact || "",
           s.sysFuncDesc || "",
           s.sysGoLive || "",
-          s.authorizedUsers || "",
-          s.annualOpsCost || "",
-          s.sysImportance || "",
-          s.buildMode || "",
           s.projectManager || "",
           s.opsOwner || "",
           s.sysStatus || "",
-          s.systemNature || "",
           s.vendor || "",
-          s.opsOrgName || "",
-          s.dataSizeGb || "",
-          s.dbBrand || ""
+          s.opsOrgName || ""
         ]);
       });
       return rows;
@@ -3182,7 +3122,7 @@
     var btnExportSystems = document.getElementById("btn-export-systems");
     if (btnExportSystems) btnExportSystems.onclick = function () {
       var rows = buildSystemExportRows(exportList());
-      if (rows.length === 1) rows.push(["暂无系统数据", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
+      if (rows.length === 1) rows.push(["暂无系统数据", "", "", "", "", "", "", "", "", "", "", ""]);
       downloadSheet(rows, "全量系统明细", "PM全量系统明细.xlsx");
     };
     var btnExportProjects = document.getElementById("btn-export-projects");

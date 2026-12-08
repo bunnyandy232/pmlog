@@ -116,18 +116,11 @@ window.PMLOG = window.PMLOG || {};
       deptContact: String(s.deptContact || ""),
       sysFuncDesc: String(s.sysFuncDesc || ""),
       sysGoLive: String(s.sysGoLive || ""),
-      authorizedUsers: String(s.authorizedUsers || ""),
-      annualOpsCost: String(s.annualOpsCost || ""),
-      sysImportance: String(s.sysImportance || ""),
-      buildMode: String(s.buildMode || ""),
       projectManager: String(s.projectManager || ""),
       opsOwner: String(s.opsOwner || ""),
       sysStatus: String(s.sysStatus || ""),
-      systemNature: String(s.systemNature || ""),
       vendor: String(s.vendor || ""),
-      opsOrgName: String(s.opsOrgName || ""),
-      dataSizeGb: String(s.dataSizeGb || ""),
-      dbBrand: String(s.dbBrand || "")
+      opsOrgName: String(s.opsOrgName || "")
     };
   }
   function mergeSystems(seed, custom) {
@@ -743,9 +736,8 @@ window.PMLOG = window.PMLOG || {};
         return !(PMLOG.SYSTEMS_SEED || []).some(function (seed) {
           return seed.name === item.name && String(seed.short || "") === String(item.short || "") &&
             !item.sysDept && !item.deptContact && !item.sysFuncDesc && !item.sysGoLive &&
-            !item.authorizedUsers && !item.annualOpsCost && !item.sysImportance && !item.buildMode &&
-            !item.projectManager && !item.opsOwner && !item.sysStatus && !item.systemNature &&
-            !item.vendor && !item.opsOrgName && !item.dataSizeGb && !item.dbBrand;
+            !item.projectManager && !item.opsOwner && !item.sysStatus &&
+            !item.vendor && !item.opsOrgName;
         });
       }));
       return next;

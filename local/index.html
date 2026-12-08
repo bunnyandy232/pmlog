@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208m" />
+  <link rel="stylesheet" href="app.css?v=20261208n" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -416,18 +416,11 @@
               <div class="info-item"><span class="k">系统管理部门</span><span class="v" id="v-sys-dept">—</span></div>
               <div class="info-item"><span class="k">管理部门对接人</span><span class="v" id="v-dept-contact">—</span></div>
               <div class="info-item"><span class="k">系统上线日期</span><span class="v" id="v-sys-golive">—</span></div>
-              <div class="info-item"><span class="k">授权用户数</span><span class="v" id="v-auth-users">—</span></div>
-              <div class="info-item"><span class="k">年运维费用</span><span class="v" id="v-annual-ops">—</span></div>
-              <div class="info-item"><span class="k">系统重要性</span><span class="v" id="v-sys-importance">—</span></div>
-              <div class="info-item"><span class="k">建设方式</span><span class="v" id="v-build-mode">—</span></div>
               <div class="info-item"><span class="k">项目经理</span><span class="v" id="v-pm">—</span></div>
               <div class="info-item"><span class="k">运维人员</span><span class="v" id="v-ops-owner">—</span></div>
               <div class="info-item"><span class="k">系统状态</span><span class="v" id="v-sys-status">—</span></div>
-              <div class="info-item"><span class="k">系统性质</span><span class="v" id="v-sys-nature">—</span></div>
               <div class="info-item"><span class="k">系统供应商</span><span class="v" id="v-vendor">—</span></div>
               <div class="info-item"><span class="k">运维单位</span><span class="v" id="v-ops-org">—</span></div>
-              <div class="info-item"><span class="k">数据存储量大小（GB）</span><span class="v" id="v-data-size">—</span></div>
-              <div class="info-item"><span class="k">数据库品牌</span><span class="v" id="v-db-brand">—</span></div>
               <div class="info-item span-all"><span class="k">系统功能描述</span><span class="v" id="v-sys-func">—</span></div>
             </div>
             <form id="basic-form-sys" class="pf-grid dense pf-grid-sys hidden" onsubmit="return false;">
@@ -439,21 +432,14 @@
               </div>
               <div class="form-row"><label for="d-dept-contact">管理部门对接人</label><input id="d-dept-contact" /></div>
               <div class="form-row"><label for="d-sys-golive">系统上线日期</label><input type="month" id="d-sys-golive" /></div>
-              <div class="form-row"><label for="d-auth-users">授权用户数</label><input id="d-auth-users" /></div>
-              <div class="form-row"><label for="d-annual-ops">年运维费用</label><input id="d-annual-ops" /></div>
-              <div class="form-row"><label for="d-sys-importance">系统重要性</label><select id="d-sys-importance"></select></div>
-              <div class="form-row"><label for="d-build-mode">建设方式</label><select id="d-build-mode"></select></div>
               <div class="form-row"><label for="d-pm">项目经理</label><input id="d-pm" /></div>
               <div class="form-row"><label for="d-ops-owner">运维人员</label><input id="d-ops-owner" /></div>
               <div class="form-row"><label for="d-sys-status">系统状态</label><select id="d-sys-status"></select></div>
-              <div class="form-row"><label for="d-sys-nature">系统性质</label><select id="d-sys-nature"></select></div>
               <div class="form-row">
                 <label>系统供应商</label>
                 <div class="ms-select" id="d-vendor" data-placeholder="请选择供应商（可搜索）"></div>
               </div>
               <div class="form-row"><label for="d-ops-org">运维单位</label><input id="d-ops-org" /></div>
-              <div class="form-row"><label for="d-data-size">数据存储量大小（GB）</label><input id="d-data-size" inputmode="decimal" /></div>
-              <div class="form-row"><label for="d-db-brand">数据库品牌</label><input id="d-db-brand" /></div>
               <div class="form-row full"><label for="d-sys-func">系统功能描述</label>
                 <textarea id="d-sys-func" rows="2" placeholder="可选"></textarea>
               </div>
@@ -586,21 +572,14 @@
             </div>
             <div class="form-row"><label for="ns-dept-contact">管理部门对接人</label><input id="ns-dept-contact" /></div>
             <div class="form-row"><label for="ns-sys-golive">系统上线日期</label><input type="month" id="ns-sys-golive" /></div>
-            <div class="form-row"><label for="ns-auth-users">授权用户数</label><input id="ns-auth-users" /></div>
-            <div class="form-row"><label for="ns-annual-ops">年运维费用</label><input id="ns-annual-ops" /></div>
-            <div class="form-row"><label for="ns-sys-importance">系统重要性</label><select id="ns-sys-importance"></select></div>
-            <div class="form-row"><label for="ns-build-mode">建设方式</label><select id="ns-build-mode"></select></div>
             <div class="form-row"><label for="ns-pm">项目经理</label><input id="ns-pm" /></div>
             <div class="form-row"><label for="ns-ops-owner">运维人员</label><input id="ns-ops-owner" /></div>
             <div class="form-row"><label for="ns-sys-status">系统状态</label><select id="ns-sys-status"></select></div>
-            <div class="form-row"><label for="ns-sys-nature">系统性质</label><select id="ns-sys-nature"></select></div>
             <div class="form-row">
               <label>系统供应商</label>
               <div class="ms-select" id="ns-vendor" data-placeholder="请选择供应商（可搜索）"></div>
             </div>
             <div class="form-row"><label for="ns-ops-org">运维单位</label><input id="ns-ops-org" /></div>
-            <div class="form-row"><label for="ns-data-size">数据存储量大小（GB）</label><input id="ns-data-size" inputmode="decimal" /></div>
-            <div class="form-row"><label for="ns-db-brand">数据库品牌</label><input id="ns-db-brand" /></div>
             <div class="form-row full"><label for="ns-sys-func">系统功能描述</label>
               <textarea id="ns-sys-func" rows="2" placeholder="可选"></textarea>
             </div>
@@ -619,14 +598,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208m" defer></script>
-  <script src="supabase-client.js?v=20261208m" defer></script>
-  <script src="data.js?v=20261208m" defer></script>
-  <script src="admin-users.js?v=20261208m" defer></script>
-  <script src="admin-api.js?v=20261208m" defer></script>
-  <script src="auth.js?v=20261208m" defer></script>
-  <script src="store.js?v=20261208m" defer></script>
-  <script src="audit.js?v=20261208m" defer></script>
-  <script src="app.js?v=20261208m" defer></script>
+  <script src="config.js?v=20261208n" defer></script>
+  <script src="supabase-client.js?v=20261208n" defer></script>
+  <script src="data.js?v=20261208n" defer></script>
+  <script src="admin-users.js?v=20261208n" defer></script>
+  <script src="admin-api.js?v=20261208n" defer></script>
+  <script src="auth.js?v=20261208n" defer></script>
+  <script src="store.js?v=20261208n" defer></script>
+  <script src="audit.js?v=20261208n" defer></script>
+  <script src="app.js?v=20261208n" defer></script>
 </body>
 </html>
