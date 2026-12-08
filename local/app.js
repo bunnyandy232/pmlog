@@ -3159,14 +3159,6 @@
       });
       return rows;
     }
-    function inProjectPlanRange(p, start, end) {
-      var pe = String((p && (p.planEnd || p.end)) || "").trim();
-      if (!start && !end) return true;
-      if (!pe) return false;
-      if (start && pe < start) return false;
-      if (end && pe > end) return false;
-      return true;
-    }
     var btnExportSystems = document.getElementById("btn-export-systems");
     if (btnExportSystems) btnExportSystems.onclick = function () {
       var rows = buildSystemExportRows(exportList());
