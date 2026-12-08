@@ -926,16 +926,16 @@
         var leadIds = (t && t.leadIds && t.leadIds.length) ? t.leadIds : (p.leadIds || []);
         var leadText = (leadIds || []).map(userName).filter(Boolean).join("、") || "—";
         return "<tr>" +
-          "<td>" + (idx + 1) + "</td>" +
-          "<td>" + escapeHtml(p.category || "—") + "</td>" +
-          "<td><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
+          "<td class=\"col-home-seq\">" + (idx + 1) + "</td>" +
+          "<td class=\"col-home-cat\">" + escapeHtml(p.category || "—") + "</td>" +
+          "<td class=\"col-home-name\"><a href=\"#/project/" + p.id + "\" class=\"project-link " + hl + "\">" +
           escapeHtml(p.name) + "</a></td>" +
-          "<td>" + escapeHtml(p.systemShort || "—") + "</td>" +
-          "<td class=\"col-matter\">" + matterHtml + "</td>" +
+          "<td class=\"col-home-short\">" + escapeHtml(p.systemShort || "—") + "</td>" +
+          "<td class=\"col-home-matter\">" + matterHtml + "</td>" +
           "<td class=\"col-home-desc\">" + descHtml + "</td>" +
-          "<td>" + escapeHtml(planText) + "</td>" +
-          "<td><span class=\"task-status-pill task-status-" + status.key + "\">" + escapeHtml(status.text) + "</span></td>" +
-          "<td>" + escapeHtml(leadText) + "</td></tr>";
+          "<td class=\"col-home-date\">" + escapeHtml(planText) + "</td>" +
+          "<td class=\"col-home-status\"><span class=\"task-status-pill task-status-" + status.key + "\">" + escapeHtml(status.text) + "</span></td>" +
+          "<td class=\"col-home-lead\">" + escapeHtml(leadText) + "</td></tr>";
       }).join("");
     }
 

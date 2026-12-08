@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261208g" />
+  <link rel="stylesheet" href="app.css?v=20261208h" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -294,17 +294,28 @@
           </div>
           <div class="table-wrap">
             <table class="data-table" id="project-table">
+              <colgroup>
+                <col class="col-home-seq" />
+                <col class="col-home-cat" />
+                <col class="col-home-name" />
+                <col class="col-home-short" />
+                <col class="col-home-matter" />
+                <col class="col-home-desc" />
+                <col class="col-home-date" />
+                <col class="col-home-status" />
+                <col class="col-home-lead" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>序号</th>
-                  <th>项目类别</th>
-                  <th>项目名称</th>
-                  <th>系统简称</th>
-                  <th>任务事项/功能</th>
-                  <th>任务完成/计划描述</th>
-                  <th>任务计划完成时间</th>
-                  <th>任务状态</th>
-                  <th>任务牵头人</th>
+                  <th class="col-home-seq" scope="col">序号</th>
+                  <th class="col-home-cat" scope="col">项目类别</th>
+                  <th class="col-home-name" scope="col">项目名称</th>
+                  <th class="col-home-short" scope="col">系统简称</th>
+                  <th class="col-home-matter" scope="col">任务事项/功能</th>
+                  <th class="col-home-desc" scope="col">任务完成/计划描述</th>
+                  <th class="col-home-date" scope="col" title="任务计划完成时间">计划完成</th>
+                  <th class="col-home-status" scope="col">任务状态</th>
+                  <th class="col-home-lead" scope="col" title="任务牵头人">牵头人</th>
                 </tr>
               </thead>
               <tbody id="project-tbody"></tbody>
@@ -601,14 +612,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261208g" defer></script>
-  <script src="supabase-client.js?v=20261208g" defer></script>
-  <script src="data.js?v=20261208g" defer></script>
-  <script src="admin-users.js?v=20261208g" defer></script>
-  <script src="admin-api.js?v=20261208g" defer></script>
-  <script src="auth.js?v=20261208g" defer></script>
-  <script src="store.js?v=20261208g" defer></script>
-  <script src="audit.js?v=20261208g" defer></script>
-  <script src="app.js?v=20261208g" defer></script>
+  <script src="config.js?v=20261208h" defer></script>
+  <script src="supabase-client.js?v=20261208h" defer></script>
+  <script src="data.js?v=20261208h" defer></script>
+  <script src="admin-users.js?v=20261208h" defer></script>
+  <script src="admin-api.js?v=20261208h" defer></script>
+  <script src="auth.js?v=20261208h" defer></script>
+  <script src="store.js?v=20261208h" defer></script>
+  <script src="audit.js?v=20261208h" defer></script>
+  <script src="app.js?v=20261208h" defer></script>
 </body>
 </html>
