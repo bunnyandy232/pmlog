@@ -1635,6 +1635,7 @@
           reqContact: cellStr(rowGet(row, ["管理部门对接人"])),
           vendor: cellStr(rowGet(row, ["系统供应商", "厂商"])),
           opsOwner: cellStr(rowGet(row, ["运维人员主岗"])),
+          createdBy: actor && actor.id,
           initialTask: initialTask
         },
         warnings: warnings

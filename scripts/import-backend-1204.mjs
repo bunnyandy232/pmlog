@@ -311,7 +311,8 @@ function buildProjects(rows, byName) {
       projectDesc: cellText(o["项目描述"]),
       projectRisk: cellText(o["项目风险"]),
       createdAt: normDate(o["创建时间"]) || new Date().toISOString().slice(0, 10),
-      createdBy: resolveIds(o["创建人"], byName, [])[0] || wr || leadIds[0] || "",
+      // 创建人由系统生成：导入脚本默认挂特殊管理员，不再误写王蕊
+      createdBy: resolveIds(o["创建人"], byName, [])[0] || byName["系统管理员"] || wr || leadIds[0] || "",
       sysDept: sys.sysDept || "",
       reqDept: sys.sysDept || "",
       deptContact: sys.deptContact || "",

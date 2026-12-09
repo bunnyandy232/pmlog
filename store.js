@@ -697,6 +697,47 @@ window.PMLOG = window.PMLOG || {};
     return projects;
   }
 
+  /**
+   * 修正早期批量导入：Excel「创建人」为空时脚本默认写成王蕊。
+   * 一次性改为特殊管理员 admin001；已跑过的浏览器不再重复改写。
+   */
+  function repairBulkImportCreators(projects) {
+    var FLAG = "pmlog_fix_bulk_creator_admin_v1";
+    try {
+      if (localStorage.getItem(FLAG) === "1") return false;
+    } catch (e) { /* ignore */ }
+    var admin = (PMLOG.USERS || []).find(function (u) {
+      return u && u.username === "admin001";
+    });
+    if (!admin || !admin.id) return false;
+    var wrIds = { u_wr: true };
+    (PMLOG.USERS || []).concat(PMLOG.PEOPLE || []).forEach(function (u) {
+      if (!u) return;
+      if (u.name === "王蕊" || u.username === "leader_wangrui" || u.id === "u_wr") {
+        if (u.id) wrIds[u.id] = true;
+      }
+    });
+    if (typeof PMLOG.resolveUserId === "function") {
+      wrIds[PMLOG.resolveUserId("u_wr")] = true;
+    }
+    var changed = 0;
+    (projects || []).forEach(function (p) {
+      if (!p) return;
+      if (p.createdBy && wrIds[p.createdBy]) {
+        p.createdBy = admin.id;
+        touchProject(p);
+        changed += 1;
+      }
+      (p.tasks || []).forEach(function (t) {
+        if (!t || !t.createdBy || !wrIds[t.createdBy]) return;
+        t.createdBy = admin.id;
+        changed += 1;
+      });
+    });
+    try { localStorage.setItem(FLAG, "1"); } catch (e) { /* ignore */ }
+    return changed > 0;
+  }
+
   PMLOG.Store = {
     projects: [],
     systems: [],
@@ -736,6 +777,12 @@ window.PMLOG = window.PMLOG || {};
       }
       wipeLegacySystemsOnce();
       this.systems = mergeSystems(PMLOG.SYSTEMS_SEED || [], loadSystemsRaw() || []);
+      // 历史批量导入在「创建人」为空时误默认成王蕊；一次性改挂到特殊管理员
+      if (repairBulkImportCreators(this.projects)) {
+        persist(this.projects);
+        pushReplaceAll = true;
+        pushCloud(this.projects);
+      }
       return this;
     },
 
