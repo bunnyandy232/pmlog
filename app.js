@@ -798,16 +798,23 @@
       if (!done && t.kind === "done") done = t;
       return { plan: plan, done: done };
     }
+    /** 首页模糊搜索：项目名称、系统简称、任务事项/功能、任务完成/计划描述（含配对完成侧） */
     function homeRowMatchesQuery(p, t, q) {
       if (!q) return true;
       var pair = pairParts(p, t);
       var blob = [
-        p.name, p.systemShort, p.systemName, p.category,
-        t && t.matter, t && t.progressDesc,
+        p && p.name,
+        p && p.systemShort,
+        t && t.matter,
+        pair.plan && pair.plan.matter,
+        t && t.progressDesc,
         pair.plan && pair.plan.progressDesc,
         pair.done && pair.done.progressDesc
       ].join(" ").toLowerCase();
-      return blob.indexOf(q) >= 0;
+      // 多关键词按空格拆分，全部命中才算匹配（单关键词行为与原来一致）
+      var tokens = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+      if (!tokens.length) return true;
+      return tokens.every(function (tok) { return blob.indexOf(tok) >= 0; });
     }
     function listedProjects() {
       var list = filteredProjects();
