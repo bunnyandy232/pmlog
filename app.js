@@ -1839,7 +1839,6 @@
       var categories = (PMLOG.CATEGORIES || []).slice();
       var depts = (PMLOG.SYS_DEPTS || PMLOG.REQ_DEPTS || []).slice();
       var systems = (PMLOG.Store.listSystems && PMLOG.Store.listSystems()) || PMLOG.SYSTEMS_SEED || [];
-      var vendors = typeof vendorOptions === "function" ? vendorOptions() : (PMLOG.VENDORS || []).slice();
       var taskKinds = ["计划描述", "完成情况描述"];
       var taskNatures = ["分派", "自建"];
       var yesNo = ["是", "否"];
@@ -1858,7 +1857,7 @@
         "4. 牵头人为单选；协同人可多选，多人用顿号「、」分隔。",
         "5. 任务性质仅可选：分派 / 自建；任务类型仅可选：计划描述 / 完成情况描述。",
         "6. 系统名称/简称可从名单选择；新系统请先在网站「新增系统」维护后再导入，或按名单外手填并保证简称一致。",
-        "7. 系统管理部门为单选下拉；对接人/供应商可按系统反显字段手填。"
+        "7. 系统管理部门为单选下拉；对接人可按系统反显字段手填。"
       ].forEach(function (t, i) {
         var cell = guide.getCell(i + 1, 1);
         cell.value = t;
@@ -1873,7 +1872,6 @@
       }
       writeListSheet("人员名单", people);
       writeListSheet("部门名单", depts);
-      writeListSheet("供应商名单", vendors);
       var sysSheet = wb.addWorksheet("系统名单");
       systems.forEach(function (s, i) {
         sysSheet.getCell(i + 1, 1).value = s.name;
@@ -1955,7 +1953,7 @@
         "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险", "项目是否年度",
         "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
         "任务完成/计划描述", "任务交付物", "任务是否年度", "任务计划开始时间", "任务计划完成时间",
-        "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
+        "系统名称", "系统简称", "系统管理部门", "管理部门对接人"
       ];
       var requiredMap = {
         "项目类别": true, "项目名称": true, "项目牵头人": true,
@@ -1999,11 +1997,6 @@
         prompt: "可从名单选择；新系统可手填。"
       });
       applyList(dataSheet, col["系统管理部门"], listFormula("部门名单", Math.max(depts.length, 1)));
-      applyList(dataSheet, col["系统供应商"], listFormula("供应商名单", Math.max(vendors.length, 1)), {
-        strict: false,
-        promptTitle: "系统供应商",
-        prompt: "可按系统反显手填，或从名单选择。"
-      });
       applyExcelBodyFont(dataSheet, 2, 81, headers.length);
       styleExcelDataSheet(dataSheet, { headerRow: 1, keepHeaderFill: true });
       return wb;
