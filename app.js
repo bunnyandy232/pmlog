@@ -1625,7 +1625,7 @@
           createdBy: actor && actor.id,
           nature: nature,
           kind: kind,
-          isAnnual: parseYesNo(rowGet(row, ["任务是否年度任", "是否年度任"])),
+          isAnnual: parseYesNo(rowGet(row, ["任务是否年度", "是否年度", "任务是否年度任务", "是否年度任务", "任务是否年度任", "是否年度任"])),
           leadIds: taskLeadIds,
           collabIds: taskCollabIds
         };
@@ -1644,7 +1644,7 @@
           planEnd: projectPlanEnd,
           projectDesc: cellStr(rowGet(row, ["项目描述"])),
           projectRisk: cellStr(rowGet(row, ["项目风险"])),
-          isAnnual: parseYesNo(rowGet(row, ["项目是否年度任", "是否年度任"])),
+          isAnnual: parseYesNo(rowGet(row, ["项目是否年度", "是否年度", "项目是否年度任务", "是否年度任务", "项目是否年度任", "是否年度任"])),
           sysDept: dept.text || deptRaw,
           reqDept: dept.text || deptRaw,
           deptContact: cellStr(rowGet(row, ["管理部门对接人"])),
@@ -1952,9 +1952,9 @@
       // 单表：项目 → 任务 → 系统（系统类非必填）
       var headers = [
         "项目类别", "项目名称", "项目牵头人", "项目协同人",
-        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险", "项目是否年度任",
+        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险", "项目是否年度",
         "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
-        "任务完成/计划描述", "任务交付物", "任务是否年度任", "任务计划开始时间", "任务计划完成时间",
+        "任务完成/计划描述", "任务交付物", "任务是否年度", "任务计划开始时间", "任务计划完成时间",
         "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
       ];
       var requiredMap = {
@@ -1975,7 +1975,7 @@
         promptTitle: "任务协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
-      applyList(dataSheet, col["任务是否年度任"], listFormula("选项_是否", yesNo.length), { strict: false });
+      applyList(dataSheet, col["任务是否年度"], listFormula("选项_是否", yesNo.length), { strict: false });
       applyDateCol(dataSheet, col["任务计划开始时间"], "任务计划开始时间");
       applyDateCol(dataSheet, col["任务计划完成时间"], "任务计划完成时间");
       applyList(dataSheet, col["项目类别"], listFormula("选项_项目类别", Math.max(categories.length, 1)));
@@ -1985,7 +1985,7 @@
         promptTitle: "项目协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
-      applyList(dataSheet, col["项目是否年度任"], listFormula("选项_是否", yesNo.length), { strict: false });
+      applyList(dataSheet, col["项目是否年度"], listFormula("选项_是否", yesNo.length), { strict: false });
       applyDateCol(dataSheet, col["项目计划开始时间"], "项目计划开始时间");
       applyDateCol(dataSheet, col["项目计划完成时间"], "项目计划完成时间");
       applyList(dataSheet, col["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
@@ -3217,7 +3217,7 @@
       var rows = [[
         "项目类别", "项目名称", "项目牵头人", "项目协同人",
         "项目计划开始时间", "项目计划完成时间", "项目实际开始时间", "项目实际完成时间",
-        "是否年度任", "项目描述", "项目风险"
+        "是否年度", "项目描述", "项目风险"
       ]];
       (list || []).forEach(function (p) {
         rows.push([
@@ -3239,7 +3239,7 @@
     function buildTaskExportRows(list, start, end) {
       var rows = [[
         "项目类别", "项目名称", "系统简称", "任务性质", "任务类型",
-        "任务事项/功能", "任务完成/计划描述", "任务交付物", "是否年度任",
+        "任务事项/功能", "任务完成/计划描述", "任务交付物", "是否年度",
         "任务牵头人", "任务协同人",
         "任务计划开始时间", "任务计划完成时间", "任务实际开始时间", "任务实际完成时间",
         "系统管理部门", "管理部门对接人"
