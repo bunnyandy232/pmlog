@@ -3289,7 +3289,7 @@
     if (btnExportProjects) btnExportProjects.onclick = function () {
       // 计划完成日期筛选仅作用于导出任务；项目始终导出全量
       var rows = buildProjectExportRows(exportList());
-      if (rows.length === 1) rows.push(["暂无项目数据", "", "", "", "", "", "", "", "", ""]);
+      if (rows.length === 1) rows.push(["暂无项目数据", "", "", "", "", "", "", "", "", "", ""]);
       downloadSheet(rows, "全量项目明细", "PM全量项目明细.xlsx");
     };
     var btnExportTasks = document.getElementById("btn-export-tasks");
@@ -3298,7 +3298,7 @@
       if (!range) return;
       var rows = buildTaskExportRows(exportList(), range.start, range.end);
       if (rows.length === 1) {
-        rows.push(["所选计划完成时间范围内暂无任务", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
+        rows.push(["所选计划完成时间范围内暂无任务", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]);
       }
       var fileName = String(range.start || "") + "-" + String(range.end || "") + "PM任务明细.xlsx";
       downloadSheet(rows, "任务明细", fileName);
