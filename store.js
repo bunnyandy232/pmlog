@@ -32,6 +32,7 @@ window.PMLOG = window.PMLOG || {};
     if (p.totalInvest == null) p.totalInvest = "";
     if (p.annualOpsCost == null) p.annualOpsCost = "";
     if (p.hasAnnualContract == null) p.hasAnnualContract = "";
+    if (p.isAnnual == null) p.isAnnual = "";
     if (p.systemNature == null) p.systemNature = "";
     if (p.costEstimate == null) p.costEstimate = "";
     if (p.costShare == null) p.costShare = "";
@@ -86,6 +87,7 @@ window.PMLOG = window.PMLOG || {};
       if (t.nature !== "assign" && t.nature !== "self") t.nature = t.nature || "";
       if (t.planStart == null) t.planStart = t.startDate || t.createdAt || "";
       if (t.actualStart == null) t.actualStart = "";
+      if (t.isAnnual == null) t.isAnnual = "";
       if (!t.pairId) t.pairId = "";
       t.completed = !!t.completed;
     });
@@ -952,6 +954,7 @@ window.PMLOG = window.PMLOG || {};
         actualEnd: payload.actualEnd || "",
         projectDesc: payload.projectDesc || "",
         projectRisk: payload.projectRisk || "",
+        isAnnual: payload.isAnnual || "",
         leadIds: (payload.leadIds || []).slice(),
         collabIds: (payload.collabIds || []).slice(),
         vendor: payload.vendor || "",
@@ -1018,7 +1021,7 @@ window.PMLOG = window.PMLOG || {};
         } else {
           mergedIntoExisting += 1;
           // 用导入行补齐空字段（不覆盖已有非空值）
-          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk", "deptContact", "sysFuncDesc", "sysGoLive", "sysImportance", "buildMode", "projectManager", "sysStatus", "systemNature", "builderNature", "opsOrgName", "opsOrgNature", "authorizedUsers", "annualOpsCost", "dataSizeGb", "dbBrand"].forEach(function (field) {
+          ["vendor", "opsOwner", "sysDept", "reqDept", "planStart", "planEnd", "actualStart", "actualEnd", "projectDesc", "projectRisk", "isAnnual", "deptContact", "sysFuncDesc", "sysGoLive", "sysImportance", "buildMode", "projectManager", "sysStatus", "systemNature", "builderNature", "opsOrgName", "opsOrgNature", "authorizedUsers", "annualOpsCost", "dataSizeGb", "dbBrand"].forEach(function (field) {
             if (!p[field] && payload[field]) p[field] = payload[field];
           });
           function mergeIds(field) {
@@ -1107,6 +1110,7 @@ window.PMLOG = window.PMLOG || {};
           }
         }
         if (task.nature === "assign" || task.nature === "self") target.nature = task.nature;
+        if (task.isAnnual === "是" || task.isAnnual === "否" || task.isAnnual === "") target.isAnnual = task.isAnnual || "";
         if (Array.isArray(task.leadIds) && task.leadIds.length) target.leadIds = task.leadIds.slice();
         if (Array.isArray(task.collabIds)) target.collabIds = task.collabIds.slice();
       }
@@ -1174,6 +1178,7 @@ window.PMLOG = window.PMLOG || {};
             hit.done.startDate = hit.plan.startDate;
             hit.done.deliverable = hit.plan.deliverable;
             hit.done.nature = hit.plan.nature;
+            hit.done.isAnnual = hit.plan.isAnnual || "";
           }
           touchProject(p);
           if (!opts.skipSave) this.save();
@@ -1200,6 +1205,7 @@ window.PMLOG = window.PMLOG || {};
           hit.plan.startDate = hit.done.startDate;
           hit.plan.deliverable = hit.done.deliverable;
           hit.plan.nature = hit.done.nature;
+          hit.plan.isAnnual = hit.done.isAnnual || "";
         }
         touchProject(p);
         if (!opts.skipSave) this.save();
@@ -1251,6 +1257,7 @@ window.PMLOG = window.PMLOG || {};
         createdBy: (task && task.createdBy) || null,
         nature: (task && task.nature) === "assign" ? "assign" : "self",
         kind: "plan",
+        isAnnual: (task && (task.isAnnual === "是" || task.isAnnual === "否")) ? task.isAnnual : "",
         completed: false,
         leadIds: leadIds,
         collabIds: collabIds
@@ -1270,6 +1277,7 @@ window.PMLOG = window.PMLOG || {};
         createdBy: row.createdBy,
         nature: row.nature,
         kind: "done",
+        isAnnual: row.isAnnual || "",
         completed: false,
         leadIds: leadIds.slice(),
         collabIds: collabIds.slice()
@@ -1299,6 +1307,7 @@ window.PMLOG = window.PMLOG || {};
           x.planEnd = t.planEnd;
           x.startDate = t.startDate;
           x.deliverable = t.deliverable;
+          x.isAnnual = t.isAnnual || "";
         });
       }
       touchProject(p);

@@ -1521,6 +1521,13 @@
       if (s === "计划描述" || s === "计划" || /^plan$/i.test(s)) return "plan";
       return "";
     }
+    function parseYesNo(raw) {
+      var s = cellStr(raw);
+      if (!s) return "";
+      if (s === "是" || /^y(es)?$/i.test(s) || s === "1") return "是";
+      if (s === "否" || /^n(o)?$/i.test(s) || s === "0") return "否";
+      return "";
+    }
     function buildImportPayload(row, actor) {
       var category = matchCategory(rowGet(row, ["项目类别"]));
       var name = cellStr(rowGet(row, ["项目名称"]));
@@ -1618,6 +1625,7 @@
           createdBy: actor && actor.id,
           nature: nature,
           kind: kind,
+          isAnnual: parseYesNo(rowGet(row, ["任务是否年度任", "是否年度任"])),
           leadIds: taskLeadIds,
           collabIds: taskCollabIds
         };
@@ -1636,6 +1644,7 @@
           planEnd: projectPlanEnd,
           projectDesc: cellStr(rowGet(row, ["项目描述"])),
           projectRisk: cellStr(rowGet(row, ["项目风险"])),
+          isAnnual: parseYesNo(rowGet(row, ["项目是否年度任", "是否年度任"])),
           sysDept: dept.text || deptRaw,
           reqDept: dept.text || deptRaw,
           deptContact: cellStr(rowGet(row, ["管理部门对接人"])),
@@ -1833,6 +1842,7 @@
       var vendors = typeof vendorOptions === "function" ? vendorOptions() : (PMLOG.VENDORS || []).slice();
       var taskKinds = ["计划描述", "完成情况描述"];
       var taskNatures = ["分派", "自建"];
+      var yesNo = ["是", "否"];
       var wb = new ExcelJS.Workbook();
       wb.creator = "PMLog";
 
@@ -1876,6 +1886,8 @@
       kindSheet.state = "hidden";
       var natureSheet = writeListSheet("选项_任务性质", taskNatures);
       natureSheet.state = "hidden";
+      var ynSheet = writeListSheet("选项_是否", yesNo);
+      ynSheet.state = "hidden";
       var shortSheet = wb.addWorksheet("系统简称名单");
       systems.forEach(function (s, i) { shortSheet.getCell(i + 1, 1).value = s.short || s.name || ""; });
       if (!systems.length) shortSheet.getCell(1, 1).value = "";
@@ -1940,9 +1952,9 @@
       // 单表：项目 → 任务 → 系统（系统类非必填）
       var headers = [
         "项目类别", "项目名称", "项目牵头人", "项目协同人",
-        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险",
+        "项目计划开始时间", "项目计划完成时间", "项目描述", "项目风险", "项目是否年度任",
         "任务事项/功能", "任务性质", "任务类型", "任务牵头人", "任务协同人",
-        "任务完成/计划描述", "任务交付物", "任务计划开始时间", "任务计划完成时间",
+        "任务完成/计划描述", "任务交付物", "任务是否年度任", "任务计划开始时间", "任务计划完成时间",
         "系统名称", "系统简称", "系统管理部门", "管理部门对接人", "系统供应商"
       ];
       var requiredMap = {
@@ -1963,6 +1975,7 @@
         promptTitle: "任务协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
+      applyList(dataSheet, col["任务是否年度任"], listFormula("选项_是否", yesNo.length), { strict: false });
       applyDateCol(dataSheet, col["任务计划开始时间"], "任务计划开始时间");
       applyDateCol(dataSheet, col["任务计划完成时间"], "任务计划完成时间");
       applyList(dataSheet, col["项目类别"], listFormula("选项_项目类别", Math.max(categories.length, 1)));
@@ -1972,6 +1985,7 @@
         promptTitle: "项目协同人",
         prompt: "可下拉选一人；多人用顿号「、」分隔。"
       });
+      applyList(dataSheet, col["项目是否年度任"], listFormula("选项_是否", yesNo.length), { strict: false });
       applyDateCol(dataSheet, col["项目计划开始时间"], "项目计划开始时间");
       applyDateCol(dataSheet, col["项目计划完成时间"], "项目计划完成时间");
       applyList(dataSheet, col["系统名称"], listFormula("系统名单", Math.max(systems.length, 1)), {
@@ -2160,7 +2174,8 @@
           actualStart: document.getElementById("n-actual-start").value,
           actualEnd: document.getElementById("n-actual-end").value,
           projectDesc: document.getElementById("n-project-desc").value.trim(),
-          projectRisk: document.getElementById("n-project-risk").value.trim()
+          projectRisk: document.getElementById("n-project-risk").value.trim(),
+          isAnnual: (document.getElementById("n-is-annual") || {}).value || ""
         }, me);
         auditOp("新增项目「" + name + "」");
         if (typeof PMLOG.Store.flushCloud === "function") PMLOG.Store.flushCloud();
@@ -2313,6 +2328,7 @@
       setText("v-plan-end", p.planEnd || p.end);
       setText("v-actual-start", p.actualStart);
       setText("v-actual-end", p.actualEnd);
+      setText("v-is-annual", p.isAnnual);
       setText("v-creator", p.createdBy ? userName(p.createdBy) : "");
       setText("v-created", p.createdAt);
       setText("v-project-desc", p.projectDesc);
@@ -2352,6 +2368,7 @@
       setVal("d-plan-end", p.planEnd || p.end);
       setVal("d-actual-start", p.actualStart);
       setVal("d-actual-end", p.actualEnd);
+      setVal("d-is-annual", p.isAnnual || "");
       setVal("d-project-desc", p.projectDesc);
       setVal("d-project-risk", p.projectRisk);
       setVal("d-dept-contact", p.deptContact || p.reqContact);
@@ -2516,6 +2533,8 @@
       document.getElementById("st-plan-start").value = todayYmd();
       document.getElementById("st-plan-end").value = "";
       document.getElementById("st-deliverable").value = "";
+      var stAnnual = document.getElementById("st-is-annual");
+      if (stAnnual) stAnnual.value = "";
       document.getElementById("st-actual-start").value = "";
       document.getElementById("st-actual-end").value = "";
       defaultSubtaskPeople(null);
@@ -2547,6 +2566,8 @@
       document.getElementById("st-plan-start").value = task.planStart || task.startDate || task.createdAt || todayYmd();
       document.getElementById("st-plan-end").value = task.planEnd || "";
       document.getElementById("st-deliverable").value = task.deliverable || "";
+      var stAnnualEdit = document.getElementById("st-is-annual");
+      if (stAnnualEdit) stAnnualEdit.value = task.isAnnual || "";
       document.getElementById("st-actual-start").value = task.actualStart || "";
       document.getElementById("st-actual-end").value = task.actualEnd || "";
       defaultSubtaskPeople(task);
@@ -2718,6 +2739,7 @@
         actualEnd: document.getElementById("d-actual-end").value,
         projectDesc: document.getElementById("d-project-desc").value.trim(),
         projectRisk: document.getElementById("d-project-risk").value.trim(),
+        isAnnual: (document.getElementById("d-is-annual") || {}).value || "",
         deptContact: sysExtra.deptContact.trim(),
         reqContact: sysExtra.deptContact.trim(),
         sysFuncDesc: sysExtra.sysFuncDesc.trim(),
@@ -2787,6 +2809,7 @@
           var matterTrim = String(document.getElementById("st-matter").value || "").trim();
           var planStart = String(document.getElementById("st-plan-start").value || "").trim();
           var planEnd = String(document.getElementById("st-plan-end").value || "").trim();
+          var isAnnual = (document.getElementById("st-is-annual") || {}).value || "";
           if (!matterTrim) return alert("请填写任务事项/功能");
           if (!progressDesc) return alert("请填写任务完成/计划描述");
           if (!planStart) return alert("请填写任务计划开始时间");
@@ -2804,6 +2827,7 @@
               actualStart: actualStart,
               actualEnd: actualEnd || "",
               deliverable: deliverable || "",
+              isAnnual: isAnnual,
               kind: "plan",
               nature: exist ? inferTaskNature(exist) : currentTaskNature(),
               leadIds: people.leadIds,
@@ -2816,6 +2840,7 @@
               planStart: planStart,
               planEnd: planEnd,
               deliverable: deliverable,
+              isAnnual: isAnnual,
               nature: currentTaskNature(),
               createdBy: me.id,
               leadIds: people.leadIds,
@@ -3192,7 +3217,7 @@
       var rows = [[
         "项目类别", "项目名称", "项目牵头人", "项目协同人",
         "项目计划开始时间", "项目计划完成时间", "项目实际开始时间", "项目实际完成时间",
-        "项目描述", "项目风险"
+        "是否年度任", "项目描述", "项目风险"
       ]];
       (list || []).forEach(function (p) {
         rows.push([
@@ -3204,6 +3229,7 @@
           p.planEnd || p.end || "",
           p.actualStart || "",
           p.actualEnd || "",
+          p.isAnnual || "",
           p.projectDesc || "",
           p.projectRisk || ""
         ]);
@@ -3213,7 +3239,7 @@
     function buildTaskExportRows(list, start, end) {
       var rows = [[
         "项目类别", "项目名称", "系统简称", "任务性质", "任务类型",
-        "任务事项/功能", "任务完成/计划描述", "任务交付物",
+        "任务事项/功能", "任务完成/计划描述", "任务交付物", "是否年度任",
         "任务牵头人", "任务协同人",
         "任务计划开始时间", "任务计划完成时间", "任务实际开始时间", "任务实际完成时间",
         "系统管理部门", "管理部门对接人"
@@ -3230,6 +3256,7 @@
           t.matter || "",
           t.progressDesc || "",
           t.deliverable || "",
+          t.isAnnual || "",
           idsToNames(leads),
           idsToNames(collabs),
           t.planStart || t.startDate || "",
