@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMLog</title>
-  <link rel="stylesheet" href="app.css?v=20261209g" />
+  <link rel="stylesheet" href="app.css?v=20261209h" />
   <script>
     (function () {
       // 每次进入/刷新默认深色主题
@@ -427,8 +427,8 @@
               <div class="info-item"><span class="k">项目经理</span><span class="v" id="v-pm">—</span></div>
               <div class="info-item"><span class="k">运维人员</span><span class="v" id="v-ops-owner">—</span></div>
               <div class="info-item"><span class="k">系统状态</span><span class="v" id="v-sys-status">—</span></div>
-              <div class="info-item"><span class="k">系统供应商</span><span class="v" id="v-vendor">—</span></div>
-              <div class="info-item"><span class="k">运维单位</span><span class="v" id="v-ops-org">—</span></div>
+              <div class="info-item hidden" hidden><span class="k">系统供应商</span><span class="v" id="v-vendor">—</span></div>
+              <div class="info-item hidden" hidden><span class="k">运维单位</span><span class="v" id="v-ops-org">—</span></div>
               <div class="info-item span-all"><span class="k">系统功能描述</span><span class="v" id="v-sys-func">—</span></div>
             </div>
             <form id="basic-form-sys" class="pf-grid dense pf-grid-sys hidden" onsubmit="return false;">
@@ -443,11 +443,11 @@
               <div class="form-row"><label for="d-pm">项目经理</label><input id="d-pm" /></div>
               <div class="form-row"><label for="d-ops-owner">运维人员</label><input id="d-ops-owner" /></div>
               <div class="form-row"><label for="d-sys-status">系统状态</label><select id="d-sys-status"></select></div>
-              <div class="form-row">
+              <div class="form-row hidden" hidden>
                 <label>系统供应商</label>
                 <div class="ms-select" id="d-vendor" data-placeholder="请选择供应商（可搜索）"></div>
               </div>
-              <div class="form-row"><label for="d-ops-org">运维单位</label><input id="d-ops-org" /></div>
+              <div class="form-row hidden" hidden><label for="d-ops-org">运维单位</label><input id="d-ops-org" /></div>
               <div class="form-row full"><label for="d-sys-func">系统功能描述</label>
                 <textarea id="d-sys-func" rows="2" placeholder="可选"></textarea>
               </div>
@@ -597,11 +597,11 @@
             <div class="form-row"><label for="ns-pm">项目经理</label><input id="ns-pm" /></div>
             <div class="form-row"><label for="ns-ops-owner">运维人员</label><input id="ns-ops-owner" /></div>
             <div class="form-row"><label for="ns-sys-status">系统状态</label><select id="ns-sys-status"></select></div>
-            <div class="form-row">
+            <div class="form-row hidden" hidden>
               <label>系统供应商</label>
               <div class="ms-select" id="ns-vendor" data-placeholder="请选择供应商（可搜索）"></div>
             </div>
-            <div class="form-row"><label for="ns-ops-org">运维单位</label><input id="ns-ops-org" /></div>
+            <div class="form-row hidden" hidden><label for="ns-ops-org">运维单位</label><input id="ns-ops-org" /></div>
             <div class="form-row full"><label for="ns-sys-func">系统功能描述</label>
               <textarea id="ns-sys-func" class="ns-sys-func" rows="6" placeholder="可选"></textarea>
             </div>
@@ -620,14 +620,14 @@
   </button>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" defer></script>
-  <script src="config.js?v=20261209g" defer></script>
-  <script src="supabase-client.js?v=20261209g" defer></script>
-  <script src="data.js?v=20261209g" defer></script>
-  <script src="admin-users.js?v=20261209g" defer></script>
-  <script src="admin-api.js?v=20261209g" defer></script>
-  <script src="auth.js?v=20261209g" defer></script>
-  <script src="store.js?v=20261209g" defer></script>
-  <script src="audit.js?v=20261209g" defer></script>
-  <script src="app.js?v=20261209g" defer></script>
+  <script src="config.js?v=20261209h" defer></script>
+  <script src="supabase-client.js?v=20261209h" defer></script>
+  <script src="data.js?v=20261209h" defer></script>
+  <script src="admin-users.js?v=20261209h" defer></script>
+  <script src="admin-api.js?v=20261209h" defer></script>
+  <script src="auth.js?v=20261209h" defer></script>
+  <script src="store.js?v=20261209h" defer></script>
+  <script src="audit.js?v=20261209h" defer></script>
+  <script src="app.js?v=20261209h" defer></script>
 </body>
 </html>
